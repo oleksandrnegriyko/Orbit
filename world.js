@@ -17,6 +17,9 @@ const progress = (score, start = 0) => clamp((score - start) / (SETTINGS.maxScor
 
 // ---------- Геометрия полёта ----------
 
+// Углы, под которыми проверяем прыжки: каждые полградуса. Считаем один раз для скорости
+const ANGLES = Array.from({ length: 720 }, (_, i) => ({ cos: Math.cos(i / 720 * TAU), sin: Math.sin(i / 720 * TAU) }));
+
 // Попадает ли угол в разрыв дуги
 function inGap(p, angle) {
   if (!p.gapSize) return false;
@@ -53,12 +56,11 @@ function traceFlight(x, y, vx, vy, planets) {
 // Сколько миллисекунд подряд за один оборот можно тапнуть и быть пойманным.
 // Проверяем обе стороны вращения и берём худшую.
 function tapWindowMs(from, targets) {
-  const steps = 720;
+  const steps = ANGLES.length;
   let worst = Infinity;
   for (const dir of [1, -1]) {
     const good = [];
-    for (let i = 0; i < steps; i++) {
-      const a = i / steps * TAU, cos = Math.cos(a), sin = Math.sin(a);
+    for (const { cos, sin } of ANGLES) {
       const hit = traceFlight(from.x + cos * from.orbit, from.y + sin * from.orbit, -sin * dir, cos * dir, targets);
       good.push(Boolean(hit && hit.caught));
     }
@@ -71,6 +73,26 @@ function tapWindowMs(from, targets) {
     worst = Math.min(worst, longest);
   }
   return worst / steps * from.period * 1000;
+}
+
+// Насколько разрыв опасен: от 0 (в него не попасть) до 1 (риска достаточно, см. gapRisk).
+// Проверяем обе стороны вращения: заранее неизвестно, в какую будет крутиться шарик.
+function gapRisk(from, p) {
+  const need = SETTINGS.gapRisk;
+  let risk = 1;
+    for (const dir of [1, -1]) {
+    let all = 0, enter = 0, crash = 0;
+    for (const { cos, sin } of ANGLES) {
+      const cross = crossArc(p, from.x + cos * from.orbit, from.y + sin * from.orbit, -sin * dir, cos * dir);
+      if (!cross || cross.along <= 0) continue;
+      all++;
+      if (!inGap(p, cross.angle)) continue;
+      enter++;
+      if (isCrash(p, cross.miss)) crash++;
+    }
+    risk = Math.min(risk, enter / all / need.enter, crash / all / need.crash);
+  }
+  return risk;
 }
 
 // ---------- Что за планета будет следующей ----------
@@ -114,7 +136,8 @@ function makePlanet(index, plan, from) {
   // Новый тип впервые показываем в самом лёгком виде
   const grown = type => plan.debut ? 0 : progress(plan.score, SETTINGS.unlock[type]);
   const has = type => plan.types.includes(type);
-  const { min, max } = SETTINGS.planetRadius;
+  const { max } = SETTINGS.planetRadius;
+  const min = has('narrow') ? SETTINGS.narrowRadiusMin : SETTINGS.planetRadius.min;
 
   const radius = plan.debut ? max : random(min, max);
   const arcGap = SETTINGS.arcGap * (has('narrow') ? mix(SETTINGS.narrowShare, grown('narrow')) : 1);
@@ -137,9 +160,10 @@ function makePlanet(index, plan, from) {
   const period = plan.debut ? SETTINGS.debutOrbitSeconds
     : SETTINGS.orbitSeconds / speed * (from ? 1 + random(0, SETTINGS.speedRandomness) : 1);
 
-  // Разрыв обращён к предыдущей планете, но со случайным сдвигом
+  // Разрыв обращён к предыдущей планете (обычно это низ), но со случайным поворотом
   const gapSize = has('gap') ? mix(SETTINGS.gapDegrees, grown('gap')) * TAU / 360 : 0;
-  const gapAngle = from ? Math.atan2(from.y - y, from.x - x) + random(-2, 2) : 0;
+  const turn = gapSize / 2 + SETTINGS.gapTurn * TAU / 360;
+  const gapAngle = from ? Math.atan2(from.y - y, from.x - x) + random(-turn, turn) : 0;
 
   return {
     index, x, y, radius, capture, period, gapSize, gapAngle,
@@ -170,16 +194,20 @@ const firstPlanet = () => makePlanet(0, { score: 0, types: [], easy: true });
 // Создаёт планету, следующую за from. before — планета перед from (если ещё есть).
 function nextPlanet(before, from, score, wave) {
   const plan = planPlanet(score, wave);
-  let best = null, bestShare = -1;
+  let best = null, bestShare = 0, bestValue = 0;
   // Пробуем разные случайные варианты, пока не выйдет честный
-  for (let i = 0; i < 60 && bestShare < 1; i++) {
+  for (let i = 0; i < 30 && bestValue < 1; i++) {
     const p = makePlanet(from.index + 1, plan, from);
     const share = tapWindowMs(from, [p]) / p.needMs;
-    if (share <= bestShare) continue;
+    // Чем сильнее пришлось бы замедлять вращение, тем хуже оценка (поэтому квадрат).
+    // Чем меньше риска в разрыве, тем хуже оценка: такой берём, только если лучше нет
+    const value = Math.min(share, 1) ** 2 * (p.gapSize ? 0.5 + 0.5 * gapRisk(from, p) : 1);
+    if (value <= bestValue) continue;
     // Новая планета не должна мешать предыдущему прыжку (помешать может только разрыв)
     if (before && p.gapSize && tapWindowMs(before, [from, p]) < before.windowNeed) continue;
     best = p;
     bestShare = share;
+    bestValue = value;
   }
   // Запасной вариант, если новая планета всё время мешала: обычная дуга без разрыва не мешает никогда
   if (!best) {

@@ -238,6 +238,13 @@ function drawPattern(p) {
   }
 }
 
+function traceArc(p, start, length) {
+  ctx.beginPath();
+  // Полный круг рисуем ровно от 0: иначе из-за округления он иногда пропадает
+  if (length >= TAU) ctx.arc(0, 0, p.capture, 0, TAU);
+  else ctx.arc(0, 0, p.capture, start, start + length);
+}
+
 // Дуга захвата: цвет показывает тип, у двойной чередуются два цвета
 function drawArc(p, alpha, clock) {
   const melting = p.meltWanted && p.capturedAt !== null;
@@ -247,18 +254,30 @@ function drawArc(p, alpha, clock) {
   const colors = (p.types.length ? p.types : ['normal']).map(t => SETTINGS.arcColors[t]);
   const dash = 6, space = 7, step = dash + space;
 
+  // Свечение: мягкая полоса, яркая на линии дуги и прозрачная по краям
+  const { width, strength } = SETTINGS.arcGlow;
+  const visible = alpha * (p === game.current && !melting ? 0.3 : 0.9);
+  const glow = ctx.createRadialGradient(0, 0, p.capture - width, 0, 0, p.capture + width);
+  glow.addColorStop(0, colors[0] + '00');
+  glow.addColorStop(0.5, colors[0]);
+  if (colors[1]) glow.addColorStop(0.5, colors[1]); // у двойной дуги снаружи второй цвет
+  glow.addColorStop(1, (colors[1] || colors[0]) + '00');
+
   ctx.save();
-  ctx.globalAlpha = alpha * (p === game.current && !melting ? 0.3 : 0.9);
+  ctx.globalAlpha = visible * strength;
+  ctx.strokeStyle = glow;
+  ctx.lineWidth = width * 2;
+  traceArc(p, start, length);
+  ctx.stroke();
+
+  ctx.globalAlpha = visible;
   ctx.lineWidth = melting ? 3.5 : 2;
   ctx.lineCap = 'butt';
   colors.forEach((color, i) => {
     ctx.strokeStyle = color;
     ctx.setLineDash([dash, step * colors.length - dash]);
     ctx.lineDashOffset = -step * i - clock * 8;
-    ctx.beginPath();
-    // Полный круг рисуем ровно от 0: иначе из-за округления он иногда пропадает
-    if (length >= TAU) ctx.arc(0, 0, p.capture, 0, TAU);
-    else ctx.arc(0, 0, p.capture, start, start + length);
+    traceArc(p, start, length);
     ctx.stroke();
   });
   if (p.gapSize) {
