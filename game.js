@@ -122,11 +122,19 @@ function fly() {
   for (const p of game.planets) {
     if (p.leftAt !== null) continue;
     const dist = Math.hypot(b.x - p.x, b.y - p.y);
-    if (dist >= p.capture) continue;
-    // Пересёк линию дуги: это захват или разрыв?
+    const inside = dist < p.capture;
+    if (p.passed || (!inside && !p.entered)) continue; // далеко от планеты или уже пролетел её
     const speed = SETTINGS.flightSpeed;
-    if (!p.entered && !inGap(p, crossArc(p, b.x, b.y, b.vx / speed, b.vy / speed).angle)) return capture(p);
-    // Внутри через разрыв: изнутри дуга не цепляет, но в планету можно врезаться
+    const cross = crossArc(p, b.x, b.y, b.vx / speed, b.vy / speed);
+    if (!inside) {
+      // Был внутри и долетел до дальней стороны: дуга ловит и изнутри, если там не разрыв
+      if (!inGap(p, cross.exitAngle)) return capture(p);
+      p.passed = true;
+      continue;
+    }
+    // Пересёк линию дуги снаружи: это захват или разрыв?
+    if (!p.entered && !inGap(p, cross.angle)) return capture(p);
+    // Влетел через разрыв: теперь можно врезаться в планету
     p.entered = true;
     if (isCrash(p, dist)) return die(true);
   }

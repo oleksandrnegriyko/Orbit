@@ -36,8 +36,14 @@ function crossArc(p, x, y, vx, vy) {
   const along = dx * vx + dy * vy;             // сколько лететь до ближайшей к центру точки
   const miss = Math.abs(dx * vy - dy * vx);    // на каком расстоянии от центра пройдём
   if (miss >= p.capture) return null;
-  const at = along - Math.sqrt(p.capture ** 2 - miss ** 2);
-  return { along, miss, at, angle: Math.atan2(y + vy * at - p.y, x + vx * at - p.x) };
+  const half = Math.sqrt(p.capture ** 2 - miss ** 2);
+  const angleAt = way => Math.atan2(y + vy * way - p.y, x + vx * way - p.x);
+  const at = along - half;
+  return {
+    along, miss, at,
+    angle: angleAt(at),               // где влетает
+    exitAngle: angleAt(along + half), // где вылетел бы с другой стороны
+  };
 }
 
 // Что случится, если лететь из точки (x, y) по прямой (vx, vy — единичное направление).
@@ -48,7 +54,9 @@ function traceFlight(x, y, vx, vy, planets) {
     const cross = crossArc(p, x, y, vx, vy);
     if (!cross || cross.along <= 0 || (first && first.at < cross.at)) continue;
     if (!inGap(p, cross.angle)) first = { planet: p, at: cross.at, caught: true };
+    // Влетел через разрыв: либо врежется в планету, либо его поймает дальняя сторона дуги
     else if (isCrash(p, cross.miss)) first = { planet: p, at: cross.at, caught: false };
+    else if (!inGap(p, cross.exitAngle)) first = { planet: p, at: cross.at, caught: true };
   }
   return first;
 }
@@ -162,7 +170,11 @@ function makePlanet(index, plan, from) {
 
   // Разрыв обращён к предыдущей планете (обычно это низ), но со случайным поворотом
   const gapSize = has('gap') ? mix(SETTINGS.gapDegrees, grown('gap')) * TAU / 360 : 0;
-  const turn = gapSize / 2 + SETTINGS.gapTurn * TAU / 360;
+  // Чем дальше разрыв уходит вбок, тем чаще шарик вылетает через него обратно, поэтому есть предел.
+  // У узкой дуги предела нет: иначе в неё почти не попасть
+  const degree = TAU / 360;
+  const wide = gapSize / 2 + SETTINGS.gapTurn * degree;
+  const turn = has('narrow') ? wide : Math.min(wide, SETTINGS.gapEdgeMax * degree - gapSize / 2);
   const gapAngle = from ? Math.atan2(from.y - y, from.x - x) + random(-turn, turn) : 0;
 
   return {
@@ -182,6 +194,7 @@ function makePlanet(index, plan, from) {
     capturedAt: null, // когда шарик пойман (отсюда считаем таяние)
     leftAt: null,     // когда шарик улетел или перелетел (планета после этого гаснет)
     entered: false,   // шарик влетел внутрь через разрыв
+    passed: false,    // и вылетел обратно тоже через разрыв
   };
 }
 
