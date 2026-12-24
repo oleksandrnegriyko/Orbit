@@ -1,78 +1,193 @@
 // ФАБРИКА ПЛАНЕТ: создаёт случайные планеты и следит, чтобы каждая была достижима.
 
 const WORLD_WIDTH = 400;   // ширина поля в игровых единицах
-const ORBIT_GAP = 18;      // расстояние от поверхности планеты до шарика
 const EDGE = 8;            // отступ зоны захвата от края экрана
+const TAU = Math.PI * 2;   // полный круг
 const PATTERNS = ['stripes', 'craters', 'dots', 'ring', 'swirl', 'plain'];
+const ARC_TYPES = ['narrow', 'gap', 'melt'];
 
 const random = (min, max) => min + Math.random() * (max - min);
+const between = range => random(range.min, range.max);
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-const mix = (range, d) => range.easy + (range.hard - range.easy) * d;
-const jitter = () => 1 + random(-SETTINGS.randomness, SETTINGS.randomness);
+const mix = (range, t) => range.from + (range.to - range.from) * t;
 
-// Сложность прыжка номер jump (1, 2, 3...): от 0 (легко) до 1 (трудно).
-function difficulty(jump) {
-  const n = jump - SETTINGS.easyJumps - 1;
-  if (n < 0) return 0;
-  const waveNumber = Math.floor(n / SETTINGS.wave.length);
-  const strength = Math.min(1, SETTINGS.waveStart + SETTINGS.waveGrowth * waveNumber);
-  return clamp(SETTINGS.wave[n % SETTINGS.wave.length] * strength, 0, 1);
+// Насколько выросла сложность к этому счёту: 0 — только началась, 1 — максимум.
+// start — счёт, с которого рост начинается (у каждого типа дуги свой).
+const progress = (score, start = 0) => clamp((score - start) / (SETTINGS.maxScore - start), 0, 1);
+
+// ---------- Геометрия полёта ----------
+
+// Попадает ли угол в разрыв дуги
+function inGap(p, angle) {
+  if (!p.gapSize) return false;
+  const diff = Math.atan2(Math.sin(angle - p.gapAngle), Math.cos(angle - p.gapAngle));
+  return Math.abs(diff) < p.gapSize / 2;
 }
 
-// Сколько миллисекунд за один оборот можно тапнуть и попасть из from в to.
-// Шарик улетает по касательной; считаем, при каких углах она заденет зону захвата.
-function tapWindowMs(from, to) {
-  const d = Math.hypot(to.x - from.x, to.y - from.y);
-  const first = Math.acos(clamp((from.orbit + to.capture) / d, -1, 1));
-  const last = Math.acos(clamp((from.orbit - to.capture) / d, -1, 1));
-  return (last - first) / (Math.PI * 2) * from.period * 1000;
+const isCrash = (p, distance) => distance <= p.radius + SETTINGS.crashGap;
+
+// Где прямой полёт пересекает линию дуги. null — пролетит мимо.
+// Этим расчётом пользуются и сама игра, и проверка честности, поэтому они всегда согласны.
+function crossArc(p, x, y, vx, vy) {
+  const dx = p.x - x, dy = p.y - y;
+  const along = dx * vx + dy * vy;             // сколько лететь до ближайшей к центру точки
+  const miss = Math.abs(dx * vy - dy * vx);    // на каком расстоянии от центра пройдём
+  if (miss >= p.capture) return null;
+  const at = along - Math.sqrt(p.capture ** 2 - miss ** 2);
+  return { along, miss, at, angle: Math.atan2(y + vy * at - p.y, x + vx * at - p.x) };
 }
 
-function makePlanet(index, x, y, capture) {
-  // Планета с орбитой обязана помещаться внутри своей зоны захвата
-  const radius = Math.min(random(SETTINGS.planetRadius.min, SETTINGS.planetRadius.max), capture - ORBIT_GAP - 12);
+// Что случится, если лететь из точки (x, y) по прямой (vx, vy — единичное направление).
+// Возвращает первую планету из списка, которая поймает шарик или в которую он врежется.
+function traceFlight(x, y, vx, vy, planets) {
+  let first = null;
+  for (const p of planets) {
+    const cross = crossArc(p, x, y, vx, vy);
+    if (!cross || cross.along <= 0 || (first && first.at < cross.at)) continue;
+    if (!inGap(p, cross.angle)) first = { planet: p, at: cross.at, caught: true };
+    else if (isCrash(p, cross.miss)) first = { planet: p, at: cross.at, caught: false };
+  }
+  return first;
+}
+
+// Сколько миллисекунд подряд за один оборот можно тапнуть и быть пойманным.
+// Проверяем обе стороны вращения и берём худшую.
+function tapWindowMs(from, targets) {
+  const steps = 720;
+  let worst = Infinity;
+  for (const dir of [1, -1]) {
+    const good = [];
+    for (let i = 0; i < steps; i++) {
+      const a = i / steps * TAU, cos = Math.cos(a), sin = Math.sin(a);
+      const hit = traceFlight(from.x + cos * from.orbit, from.y + sin * from.orbit, -sin * dir, cos * dir, targets);
+      good.push(Boolean(hit && hit.caught));
+    }
+    // Проходим круг дважды, чтобы не разрезать окно на стыке 0 и 360 градусов
+    let run = 0, longest = 0;
+    for (let i = 0; i < steps * 2; i++) {
+      run = good[i % steps] ? run + 1 : 0;
+      longest = Math.max(longest, run);
+    }
+    worst = Math.min(worst, longest);
+  }
+  return worst / steps * from.period * 1000;
+}
+
+// ---------- Что за планета будет следующей ----------
+
+// Память генератора на одну игру: какие типы уже были и сколько сложных осталось в волне
+const newWave = () => ({ seen: new Set(), hardLeft: Math.round(between(SETTINGS.hardInWave)) });
+
+const pick = list => list[Math.floor(Math.random() * list.length)];
+
+function planPlanet(score, wave) {
+  const plan = { score, types: [], easy: true, debut: false, far: false };
+  const open = ARC_TYPES.filter(t => score >= SETTINGS.unlock[t]);
+  if (!open.length) return plan;                 // начало игры: только обычные
+  if (wave.hardLeft === 0) {                     // волна кончилась: лёгкая планета
+    wave.hardLeft = Math.round(between(SETTINGS.hardInWave));
+    return plan;
+  }
+  wave.hardLeft--;
+  plan.easy = false;
+
+  // Сначала знакомим с новыми типами, начиная с самого свежего
+  const unseen = open.filter(t => !wave.seen.has(t)).sort((a, b) => SETTINGS.unlock[b] - SETTINGS.unlock[a]);
+  if (unseen.length) {
+    plan.debut = true;
+    plan.types = [unseen[0]];
+    wave.seen.add(unseen[0]);
+    return plan;
+  }
+
+  plan.types = [pick(open)];
+  if (score >= SETTINGS.unlock.double && Math.random() < SETTINGS.doubleChance) {
+    plan.types.push(pick(open.filter(t => t !== plan.types[0])));
+  }
+  plan.far = Math.random() < (score >= SETTINGS.unlock.far ? SETTINGS.farChance.after : SETTINGS.farChance.before);
+  return plan;
+}
+
+// ---------- Создание планеты ----------
+
+function makePlanet(index, plan, from) {
+  // Новый тип впервые показываем в самом лёгком виде
+  const grown = type => plan.debut ? 0 : progress(plan.score, SETTINGS.unlock[type]);
+  const has = type => plan.types.includes(type);
+  const { min, max } = SETTINGS.planetRadius;
+
+  const radius = plan.debut ? max : random(min, max);
+  const arcGap = SETTINGS.arcGap * (has('narrow') ? mix(SETTINGS.narrowShare, grown('narrow')) : 1);
+  const capture = radius + arcGap;
+
+  let x = WORLD_WIDTH / 2, y = 0;
+  if (from) {
+    // Зоны соседних планет не должны накладываться
+    const wanted = between(plan.far ? SETTINGS.farDistance : SETTINGS.distance);
+    const dist = Math.max(wanted, from.capture + capture + 10);
+    // Сдвиг вбок случайный, но вся зона захвата остаётся на экране
+    x = random(
+      Math.max(EDGE + capture, from.x - dist * 0.75),
+      Math.min(WORLD_WIDTH - EDGE - capture, from.x + dist * 0.75));
+    y = from.y - Math.sqrt(dist * dist - (x - from.x) ** 2); // ось y направлена вниз, выше = минус
+  }
+
+  // Лёгкие планеты крутятся с начальной скоростью, сложные ускоряются со счётом
+  const speed = 1 + SETTINGS.speedUp * (plan.easy && plan.score >= SETTINGS.unlock.narrow ? 0 : progress(plan.score));
+  const period = plan.debut ? SETTINGS.debutOrbitSeconds
+    : SETTINGS.orbitSeconds / speed * (from ? 1 + random(0, SETTINGS.speedRandomness) : 1);
+
+  // Разрыв обращён к предыдущей планете, но со случайным сдвигом
+  const gapSize = has('gap') ? mix(SETTINGS.gapDegrees, grown('gap')) * TAU / 360 : 0;
+  const gapAngle = from ? Math.atan2(from.y - y, from.x - x) + random(-2, 2) : 0;
+
   return {
-    index, x, y, capture, radius,
-    orbit: radius + ORBIT_GAP,
-    period: SETTINGS.orbitSeconds.easy,
+    index, x, y, radius, capture, period, gapSize, gapAngle,
+    types: plan.types, easy: plan.easy, debut: plan.debut, score: plan.score,
+    orbit: radius + Math.min(SETTINGS.orbitGap, arcGap * 0.9),
+    meltWanted: has('melt') ? mix(SETTINGS.meltSeconds, grown('melt')) : 0,
+    needMs: plan.easy ? SETTINGS.tapWindowMs.easy : mix(SETTINGS.tapWindowMs.hard, progress(plan.score, SETTINGS.unlock.narrow)),
     hue: random(0, 360),
-    pattern: PATTERNS[Math.floor(Math.random() * PATTERNS.length)],
+    pattern: pick(PATTERNS),
     tilt: random(-0.7, 0.7),
     // Случайные пятна для кратеров и точек (в долях радиуса)
     spots: Array.from({ length: 9 }, () => {
-      const a = random(0, Math.PI * 2), r = Math.sqrt(Math.random()) * 0.85;
+      const a = random(0, TAU), r = Math.sqrt(Math.random()) * 0.85;
       return { x: Math.cos(a) * r, y: Math.sin(a) * r, r: random(0.09, 0.24) };
     }),
-    leftAt: null, // когда шарик улетел отсюда (планета после этого гаснет)
+    capturedAt: null, // когда шарик пойман (отсюда считаем таяние)
+    leftAt: null,     // когда шарик улетел или перелетел (планета после этого гаснет)
+    entered: false,   // шарик влетел внутрь через разрыв
   };
 }
 
-function firstPlanet() {
-  return makePlanet(0, WORLD_WIDTH / 2, 0, SETTINGS.captureRadius.easy);
-}
+// За сколько секунд растает дуга. Считаем по итоговой скорости вращения,
+// чтобы времени всегда хватало на meltMinTurns оборотов.
+const meltTime = p => p.meltWanted && Math.max(p.meltWanted, p.period * SETTINGS.meltMinTurns);
 
-// Создаёт планету, следующую за from. Ось y направлена вниз, поэтому «выше» = минус.
-function nextPlanet(from) {
-  const jump = from.index + 1;
-  const d = difficulty(jump);
-  const capture = Math.min(mix(SETTINGS.captureRadius, d) * jitter(), 104);
-  // Зоны соседних планет не должны накладываться
-  const dist = Math.max(Math.min(mix(SETTINGS.distance, d) * jitter(), 330), from.capture + capture + 10);
+const firstPlanet = () => makePlanet(0, { score: 0, types: [], easy: true });
 
-  // Сдвиг вбок случайный, но вся зона захвата остаётся на экране
-  const x = random(
-    Math.max(EDGE + capture, from.x - dist * 0.75),
-    Math.min(WORLD_WIDTH - EDGE - capture, from.x + dist * 0.75));
-  const y = from.y - Math.sqrt(dist * dist - (x - from.x) ** 2);
-  const to = makePlanet(jump, x, y, capture);
-
-  // Скорость вращения from зависит от того, насколько труден прыжок с неё.
-  // Самый первый оборот всегда ровно такой, как в настройках.
-  from.period = mix(SETTINGS.orbitSeconds, d) * (jump === 1 ? 1 : jitter());
-
-  // Гарантия достижимости: если времени на тап мало, замедляем вращение
-  const need = mix(SETTINGS.tapWindowMs, d);
-  const have = tapWindowMs(from, to);
-  if (have < need) from.period *= need / have;
-  return to;
+// Создаёт планету, следующую за from. before — планета перед from (если ещё есть).
+function nextPlanet(before, from, score, wave) {
+  const plan = planPlanet(score, wave);
+  let best = null, bestShare = -1;
+  // Пробуем разные случайные варианты, пока не выйдет честный
+  for (let i = 0; i < 60 && bestShare < 1; i++) {
+    const p = makePlanet(from.index + 1, plan, from);
+    const share = tapWindowMs(from, [p]) / p.needMs;
+    if (share <= bestShare) continue;
+    // Новая планета не должна мешать предыдущему прыжку (помешать может только разрыв)
+    if (before && p.gapSize && tapWindowMs(before, [from, p]) < before.windowNeed) continue;
+    best = p;
+    bestShare = share;
+  }
+  // Запасной вариант, если новая планета всё время мешала: обычная дуга без разрыва не мешает никогда
+  if (!best) {
+    best = makePlanet(from.index + 1, { ...plan, types: [], easy: true, far: false }, from);
+    bestShare = tapWindowMs(from, [best]) / best.needMs;
+  }
+  // Гарантия достижимости: времени на тап всё ещё мало — замедляем вращение
+  if (bestShare < 1) from.period /= bestShare;
+  from.windowNeed = Math.min(best.needMs, tapWindowMs(from, [best])) - 0.001;
+  return best;
 }
