@@ -256,7 +256,9 @@ function drawArc(p, alpha, clock) {
     ctx.setLineDash([dash, step * colors.length - dash]);
     ctx.lineDashOffset = -step * i - clock * 8;
     ctx.beginPath();
-    ctx.arc(0, 0, p.capture, start, start + length);
+    // Полный круг рисуем ровно от 0: иначе из-за округления он иногда пропадает
+    if (length >= TAU) ctx.arc(0, 0, p.capture, 0, TAU);
+    else ctx.arc(0, 0, p.capture, start, start + length);
     ctx.stroke();
   });
   if (p.gapSize) {
