@@ -7,7 +7,7 @@
 const SETTINGS = {
   // ---------- TESTING ----------
   // The score to start from. Normally 0. If it is not 0, the best score is not saved.
-  // 10: narrow arcs and gaps, 20: melting arcs, 30: long distances, 40: double arcs.
+  // 10: narrow arcs, 20: melting arcs, 30: gaps and long distances, 45: double arcs, 80: widest gaps.
   startScore: 0,
 
   // ---------- POINTS ----------
@@ -17,18 +17,18 @@ const SETTINGS = {
   },
 
   // ---------- WHEN THINGS APPEAR (score) ----------
-  unlock: { narrow: 10, gap: 10, melt: 20, far: 30, double: 40 },
-  maxScore: 60,  // difficulty grows up to this score, then stays the same
+  unlock: { narrow: 10, melt: 20, gap: 30, far: 30, double: 45 },
+  maxScore: 60,     // difficulty grows up to this score, then stays the same
+  gapMaxScore: 80,  // gaps keep growing up to this score
 
   // ---------- ARCS ----------
   arcGap: 60,                             // normal distance between the planet and its arc
   narrowShare: { from: 0.4, to: 0.25 },   // narrow arc: share of the normal distance
-  gapDegrees: { from: 60, to: 150 },      // gap size in degrees
-  // How dangerous the gap is: the share of flights to the planet that enter the gap,
-  // and the share that crash into the planet. Higher = the gap is in the way more often.
-  gapRisk: { enter: 0.2, crash: 0.03 },
-  gapTurn: 15,                            // how many degrees the edge of the gap may move away from the middle of the path
-  gapEdgeMax: 125,                        // the gap never goes further than this angle from the bottom. Lower = the ball flies back out less often
+  // The gap is always on the side facing the previous planet.
+  gapDegrees: { from: 25, to: 100 },      // gap size in degrees: at unlock.gap and at gapMaxScore
+  gapShiftMax: 40,                        // the gap is shifted left or right by up to this many degrees
+  gapEdgeMax: 90,                         // no edge of the gap goes further than this: 90 = only the near side
+  gapNoRepeatUntil: 50,                   // before this score two gaps never come in a row
   meltSeconds: { from: 5, to: 2.5 },      // how many seconds the arc takes to melt
   meltMinTurns: 1.2,                      // but never faster than this many turns
 
@@ -57,13 +57,16 @@ const SETTINGS = {
   hardInWave: { min: 2, max: 3 },  // hard planets in a row, followed by one easy planet
   doubleChance: 0.35,              // how often two complications come at once
 
-  // The first planet of a new type is big and slow
+  // The first planets of each type in a game are big and slow: how many of them
+  debutPlanets: { narrow: 1, melt: 1, gap: 3 },
   debutOrbitSeconds: 2.4,
 
   // ---------- FAIRNESS ----------
   // For how many milliseconds per turn a tap leads to a catch. Higher = easier.
   // If there is less time, the game picks another planet or slows the spin down.
   tapWindowMs: { easy: 220, hard: { from: 105, to: 80 } },
+  // The same for arcs with a gap. Only hits on the solid part of the arc count here.
+  gapTapWindowMs: { from: 120, to: 70 },
 
   // ---------- PLANETS AND THE BALL ----------
   planetRadius: { min: 20, max: 42 },
