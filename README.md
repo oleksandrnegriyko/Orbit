@@ -9,9 +9,9 @@ Arcs:
 
 - white: normal;
 - orange: narrow, close to the planet (from 10 points);
-- light blue: with a gap (from 10 points). The ball can fly in through it, then it either crashes into the planet or is caught by the far side of the arc;
 - pink: melting, leave before it disappears (from 20 points);
-- two colors at once: two complications (from 40 points).
+- light blue: with a gap (from 30 points). The ball can fly in through it, then it either crashes into the planet or is caught by the far side of the arc;
+- two colors at once: two complications (from 45 points).
 
 The game ends when the ball leaves the screen, crashes into a planet inside a gap, or the arc melts away.
 
