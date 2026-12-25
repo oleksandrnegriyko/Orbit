@@ -1,27 +1,29 @@
 # orbit
 
-Мобильная игра на один тап. Шарик крутится вокруг планеты, тап отпускает его по прямой.
-Попади в пунктирную дугу следующей планеты и получишь +1 очко, перелетел через планету — +2.
+A one-tap mobile game. A ball circles a planet, and a tap releases it in a straight line.
+Hit the dashed arc of the next planet to score +1. Fly over a planet to score +2.
 
-Дуги:
+**Play:** https://oleksandrnegriyko.github.io/Orbit/
 
-- белая — обычная;
-- оранжевая — узкая, близко к планете (с 10 очков);
-- голубая — с разрывом (с 10 очков): через него шарик влетает внутрь и либо врезается в планету, либо его ловит дальняя сторона дуги;
-- розовая — тающая, успей улететь, пока она не исчезла (с 20 очков);
-- два цвета сразу — два усложнения (с 40 очков).
+Arcs:
 
-Проигрыш: вылетел за экран, врезался в планету внутри разрыва или дуга растаяла.
+- white: normal;
+- orange: narrow, close to the planet (from 10 points);
+- light blue: with a gap (from 10 points). The ball can fly in through it, then it either crashes into the planet or is caught by the far side of the arc;
+- pink: melting, leave before it disappears (from 20 points);
+- two colors at once: two complications (from 40 points).
 
-## Как запустить
+The game ends when the ball leaves the screen, crashes into a planet inside a gap, or the arc melts away.
 
-Скачай папку целиком и открой `index.html` двойным щелчком. Устанавливать ничего не нужно.
+## How to run
 
-Управление: тап на телефоне, клик мышью или пробел на компьютере.
+Download the whole folder and double-click `index.html`. There is nothing to install.
 
-## Файлы
+Controls: tap on a phone, click or press Space on a computer.
 
-- `settings.js` — все числа игры, их можно смело менять. `startScore` начинает игру с нужного счёта для проверки
-- `world.js` — создание случайных планет
-- `game.js` — движение, камера, рисование, счёт
-- `index.html` — страница игры
+## Files
+
+- `settings.js`: all the game's numbers, feel free to change them. `startScore` starts the game from a chosen score for testing
+- `world.js`: creates random planets
+- `game.js`: movement, camera, drawing, score
+- `index.html`: the game page

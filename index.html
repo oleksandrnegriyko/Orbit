@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <title>orbit</title>
-<meta name="claude:search" content="Минималистичная аркада на один тап: шарик крутится вокруг планеты, тап отпускает его по прямой к следующей. Чёрный космос, звёзды, яркие случайные планеты, счёт и рекорд. One-tap orbit jumping arcade game.">
+<meta name="claude:search" content="Minimalist one-tap arcade game: a ball circles a planet, and a tap releases it in a straight line toward the next one. Black space, stars, bright random planets, glowing capture arcs, score and best score.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#000000">
 <style>
@@ -14,13 +14,13 @@
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent;
   }
-  /* На широком экране показываем тонкие границы игрового поля */
+  /* On a wide screen, show thin borders around the playfield */
   canvas.framed { box-shadow: 0 0 0 1px #23262f; }
 </style>
 </head>
 <body>
-<canvas id="game" role="img" aria-label="Игра orbit: тап, клик или пробел отпускает шарик"></canvas>
-<!-- Порядок важен: сначала настройки, потом планеты, потом игра -->
+<canvas id="game" role="img" aria-label="orbit game: tap, click or press Space to release the ball"></canvas>
+<!-- Order matters: settings first, then planets, then the game -->
 <script src="settings.js"></script>
 <script src="world.js"></script>
 <script src="game.js"></script>

@@ -1,86 +1,86 @@
-// НАСТРОЙКИ ИГРЫ
-// Меняй числа, сохраняй файл и обновляй страницу в браузере.
+// GAME SETTINGS
+// Change the numbers, save the file and refresh the page in the browser.
 //
-// Ширина игрового поля всегда 400 единиц, на любом экране.
-// from и to — значение в начале роста сложности и в конце (на счёте maxScore).
+// The playfield is always 400 units wide, on any screen.
+// from and to are the values where difficulty starts growing and where it stops (at maxScore).
 
 const SETTINGS = {
-  // ---------- ПРОВЕРКА ----------
-  // С какого счёта начинать. Обычно 0. Если не 0, лучший счёт не сохраняется.
-  // 10 — узкие дуги и разрывы, 20 — тающие, 30 — большие расстояния, 40 — двойные.
+  // ---------- TESTING ----------
+  // The score to start from. Normally 0. If it is not 0, the best score is not saved.
+  // 10: narrow arcs and gaps, 20: melting arcs, 30: long distances, 40: double arcs.
   startScore: 0,
 
-  // ---------- ОЧКИ ----------
+  // ---------- POINTS ----------
   points: {
-    next: 1,     // поймал следующую планету
-    flyover: 2,  // перелетел через планету (это всего, а не добавка)
+    next: 1,     // caught the next planet
+    flyover: 2,  // flew over a planet (this is the total, not a bonus on top)
   },
 
-  // ---------- КОГДА ЧТО ПОЯВЛЯЕТСЯ (счёт) ----------
+  // ---------- WHEN THINGS APPEAR (score) ----------
   unlock: { narrow: 10, gap: 10, melt: 20, far: 30, double: 40 },
-  maxScore: 60,  // до этого счёта сложность растёт, дальше остаётся такой же
+  maxScore: 60,  // difficulty grows up to this score, then stays the same
 
-  // ---------- ДУГИ ----------
-  arcGap: 60,                             // обычный зазор между планетой и дугой
-  narrowShare: { from: 0.4, to: 0.25 },   // узкая дуга: доля обычного зазора
-  gapDegrees: { from: 60, to: 150 },      // размер разрыва в градусах
-  // Насколько разрыв опасен: доля пролётов к планете, которые попадают в разрыв,
-  // и доля тех, что врезаются в планету. Больше = разрыв чаще прямо на пути.
+  // ---------- ARCS ----------
+  arcGap: 60,                             // normal distance between the planet and its arc
+  narrowShare: { from: 0.4, to: 0.25 },   // narrow arc: share of the normal distance
+  gapDegrees: { from: 60, to: 150 },      // gap size in degrees
+  // How dangerous the gap is: the share of flights to the planet that enter the gap,
+  // and the share that crash into the planet. Higher = the gap is in the way more often.
   gapRisk: { enter: 0.2, crash: 0.03 },
-  gapTurn: 15,                            // на сколько градусов край разрыва может отойти от середины пути
-  gapEdgeMax: 125,                        // дальше этого угла от низа разрыв не заходит. Меньше = реже вылетаешь обратно
-  meltSeconds: { from: 5, to: 2.5 },      // за сколько секунд тает дуга
-  meltMinTurns: 1.2,                      // но не быстрее, чем за столько оборотов
+  gapTurn: 15,                            // how many degrees the edge of the gap may move away from the middle of the path
+  gapEdgeMax: 125,                        // the gap never goes further than this angle from the bottom. Lower = the ball flies back out less often
+  meltSeconds: { from: 5, to: 2.5 },      // how many seconds the arc takes to melt
+  meltMinTurns: 1.2,                      // but never faster than this many turns
 
-  arcGlow: { width: 11, strength: 0.4 },  // свечение дуг: ширина и яркость (0 — выключить)
+  arcGlow: { width: 11, strength: 0.4 },  // arc glow: width and brightness (0 turns it off)
 
-  // Цвета записывай шестью знаками после решётки, как здесь
+  // Write colors with six digits after the #, as below
   arcColors: {
-    normal: '#dfe6f5',  // обычная — белая
-    narrow: '#ffb52e',  // узкая — оранжевая
-    gap: '#35c8ff',     // с разрывом — голубая
-    melt: '#ff5fa8',    // тающая — розовая
+    normal: '#dfe6f5',  // normal: white
+    narrow: '#ffb52e',  // narrow: orange
+    gap: '#35c8ff',     // with a gap: light blue
+    melt: '#ff5fa8',    // melting: pink
   },
 
-  // ---------- СКОРОСТЬ ВРАЩЕНИЯ ----------
-  orbitSeconds: 2.0,      // секунд на один оборот в начале
-  speedUp: 0.4,           // насколько быстрее станет к maxScore (0.4 = +40%)
-  speedRandomness: 0.1,   // случайное замедление некоторых планет (до 10%)
+  // ---------- SPIN SPEED ----------
+  orbitSeconds: 2.0,      // seconds per turn at the start
+  speedUp: 0.4,           // how much faster it gets by maxScore (0.4 = +40%)
+  speedRandomness: 0.1,   // random slowdown of some planets (up to 10%)
 
-  // ---------- РАССТОЯНИЯ ----------
-  // Не ставь больше 330: следующая планета может не поместиться на экране.
+  // ---------- DISTANCES ----------
+  // Don't go above 330: the next planet may not fit on the screen.
   distance: { min: 205, max: 240 },
   farDistance: { min: 280, max: 330 },
-  farChance: { before: 0.1, after: 0.6 }, // как часто сложная планета далеко: до unlock.far и после
+  farChance: { before: 0.1, after: 0.6 }, // how often a hard planet is far away: before unlock.far and after it
 
-  // ---------- ВОЛНЫ ----------
-  hardInWave: { min: 2, max: 3 },  // сложных планет подряд, потом одна лёгкая
-  doubleChance: 0.35,              // как часто бывает два усложнения сразу
+  // ---------- WAVES ----------
+  hardInWave: { min: 2, max: 3 },  // hard planets in a row, followed by one easy planet
+  doubleChance: 0.35,              // how often two complications come at once
 
-  // Первое появление нового типа: большая и медленная планета
+  // The first planet of a new type is big and slow
   debutOrbitSeconds: 2.4,
 
-  // ---------- ЧЕСТНОСТЬ ----------
-  // Сколько миллисекунд за оборот можно тапнуть и попасть. Больше = легче.
-  // Если выходит меньше, игра подберёт другую планету или замедлит вращение.
+  // ---------- FAIRNESS ----------
+  // For how many milliseconds per turn a tap leads to a catch. Higher = easier.
+  // If there is less time, the game picks another planet or slows the spin down.
   tapWindowMs: { easy: 220, hard: { from: 105, to: 80 } },
 
-  // ---------- ПЛАНЕТЫ И ШАРИК ----------
+  // ---------- PLANETS AND THE BALL ----------
   planetRadius: { min: 20, max: 42 },
-  narrowRadiusMin: 30,  // планеты с узкой дугой не бывают мельче: иначе в них почти не попасть
+  narrowRadiusMin: 30,  // planets with a narrow arc are never smaller: they would be almost impossible to hit
   ballRadius: 7,
-  orbitGap: 18,        // расстояние от планеты до крутящегося шарика
-  crashGap: 4,         // ближе этого к поверхности — столкновение
-  flightSpeed: 520,    // скорость полёта (единиц в секунду)
-  landingSpeed: 9,     // как резко шарик садится на орбиту после захвата
+  orbitGap: 18,        // distance from the planet to the orbiting ball
+  crashGap: 4,         // closer than this to the surface counts as a crash
+  flightSpeed: 520,    // flight speed (units per second)
+  landingSpeed: 9,     // how sharply the ball settles into orbit after a catch
 
-  // ---------- ЭКРАН И АНИМАЦИЯ ----------
-  planetsAhead: 3,       // сколько планет создавать заранее
-  planetAt: 0.8,         // где на экране текущая планета (0 — верх, 1 — низ)
-  cameraSpeed: 5,        // как быстро поднимается камера
-  trailSeconds: 0.45,    // длина следа
-  fadeSeconds: 0.5,      // за сколько гаснет покинутая планета
-  dustSeconds: 0.5,      // сколько длится рассыпание в прах
-  dustParticles: 46,     // сколько пылинок
-  dustSpeed: 110,        // как далеко они разлетаются
+  // ---------- SCREEN AND ANIMATION ----------
+  planetsAhead: 3,       // how many planets to create in advance
+  planetAt: 0.8,         // where the current planet sits on the screen (0 = top, 1 = bottom)
+  cameraSpeed: 5,        // how fast the camera moves up
+  trailSeconds: 0.45,    // trail length
+  fadeSeconds: 0.5,      // how long a planet you left takes to fade
+  dustSeconds: 0.5,      // how long the ball takes to crumble into dust
+  dustParticles: 46,     // number of dust specks
+  dustSpeed: 110,        // how far they fly apart
 };
