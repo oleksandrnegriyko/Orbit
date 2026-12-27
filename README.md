@@ -7,8 +7,9 @@ Hit the glowing arc of the next planet to be caught by it.
 
 ## Modes
 
-- **Journey:** 11 levels on a constellation map. Each one introduces something new and ends with a finish line. The last level, The Core, has 50 planets and a checkpoint after every 10.
+- **Journey:** 11 levels on a constellation map. Each one has 20 planets: about half show something new, the rest repeat what you already know. The last level, The Core, has 50 planets and a checkpoint after every 10.
 - **Endless:** everything at random from the first planet. The best score is saved.
+- **Atlas:** a page for every arc and obstacle, with a live example and a place to try it without losing. Pages open as you meet things in Journey.
 
 Points: the next planet +1, flying over one planet +2, over two +3.
 
@@ -21,11 +22,11 @@ Points: the next planet +1, flying over one planet +2, over two +3.
 | Orange | Melting: leave before it disappears |
 | Violet | Gap: a hole faces the previous planet. The ball can fly in through it, then it either crashes into the planet or is caught by the far side |
 | Pink, small arrow | Spinning gap: the hole moves around |
-| Lime, dashed | Accelerating: every turn is faster, up to a limit |
-| Mint, two arrows | Reverse: the ball changes direction, and blinks before it does |
-| Blue, coiled | Spiral: the orbit shrinks until the ball touches the planet |
-| Gray rocks, red outline | Asteroids: dangerous only in flight |
-| Black, white ring | Black hole: bends the flight inside its dashed circle |
+| Lime, running arrows | Accelerating: every turn is faster, up to a limit. Three arrows: sharp |
+| Mint, two arrows | Reverse: the ball changes direction, and blinks before it does. Double arrows: it happens more often |
+| Blue, coiled | Spiral: the orbit shrinks until the ball touches the planet. The shorter the tail, the less time |
+| Gray rocks, outline in the planet's color | Asteroids: dangerous only in flight |
+| Black, white dust | Black hole: bends the flight inside the circle of dust and swallows the ball at the center |
 
 An arc with several complications has the color of the most dangerous one and the shapes of all of them.
 
@@ -44,6 +45,7 @@ Controls: tap on a phone, click or press Space on a computer.
 - `draw.js`: stars, planets, arcs, buttons
 - `play.js`: one run of the game
 - `journey.js`: levels, checkpoints, finish line
+- `atlas.js`: the pages about arcs and obstacles
 - `menu.js`, `map.js`: the main menu and the level map
 - `main.js`: screens, taps, main loop
 - `index.html`: the game page
