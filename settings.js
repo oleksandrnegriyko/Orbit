@@ -41,10 +41,12 @@ const SETTINGS = {
       enabled: true, danger: 2, color: '#B6F23C',
       perTurn: { easy: 1.15, hard: 1.35 },   // how many times faster after each turn
       limit: { easy: 1.5, hard: 1.9 },       // top speed compared to the start
+      sharp: { perTurn: 1.7, limit: 2.4 },   // three arrows instead of two
     },
     reverse: {
       enabled: true, danger: 3, color: '#2EE6A6',
-      turns: { easy: 2, hard: 1.5 },         // turns between direction changes
+      turns: { easy: 2, hard: 1 },           // turns between direction changes
+      sharp: { turns: { easy: 0.8, hard: 0.65 }, back: 0.75 }, // double arrows. Every second leg is shorter (back)
       warnSeconds: 0.5,                      // blinks this long before the change
     },
     spin: {
@@ -54,8 +56,8 @@ const SETTINGS = {
     },
     spiral: {
       enabled: true, danger: 7, color: '#4D7BFF',
-      turns: { easy: 3, hard: 1.8 },         // turns until the ball touches the planet
-      minTurns: 1.5,                         // never fewer than this
+      turns: { easy: 4, hard: 2 },           // turns until the ball touches the planet
+      sharp: { turns: { easy: 1.3, hard: 1.15 } }, // a short tail
     },
     asteroids: {
       enabled: true, color: '#FF4D5E', fill: '#6f7683',
@@ -73,6 +75,7 @@ const SETTINGS = {
       force: { easy: 700, hard: 1300 },      // constant everywhere inside the circle
     },
   },
+  // Mechanics with a sharp version: at most one sharp thing per jump.
   // These never appear together
   neverTogether: [
     ['melt', 'spiral'], ['accelerate', 'reverse'], ['blackhole', 'asteroids'], ['gap', 'spin'],
@@ -121,6 +124,7 @@ const SETTINGS = {
         ],
         wavePlanets: 10,
         bothChance: 0.5,                     // how often a planet has two complications at once
+        sharpChance: 0.25,                   // how often one of them is in its sharp version
         orbitSeconds: 1.85, distance: { min: 205, max: 290 }, tapWindowMs: 105,
       },
     ],

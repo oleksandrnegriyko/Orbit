@@ -21,12 +21,13 @@ function seededDice(seed) {
 }
 
 // ---------- Creating a planet ----------
-// plan: { mechanics: [{ id, hard }], orbitSeconds, distance: { min, max }, tapWindowMs }
+// plan: { mechanics: [{ id, hard, sharp }], orbitSeconds, distance: { min, max }, tapWindowMs }
 
 function makePlanet(index, plan, from) {
   const ids = plan.mechanics.map(m => m.id);
   const p = {
     index, mechanics: ids, tapWindowMs: plan.tapWindowMs,
+    sharp: (plan.mechanics.find(m => m.sharp) || { id: '' }).id, // which mechanic is in its sharp version
     radius: between({ ...SETTINGS.planetRadius, ...(ids.includes('narrow') && { min: SETTINGS.narrowRadiusMin }) }),
     arcGap: SETTINGS.arcGap,
     period: plan.orbitSeconds,
@@ -44,7 +45,7 @@ function makePlanet(index, plan, from) {
     leftAt: null,     // when the ball left or flew over (the planet fades after that)
   };
   const each = action => {
-    for (const { id, hard } of plan.mechanics) if (MECHANICS[id][action]) MECHANICS[id][action](p, hard, from);
+    for (const { id, hard, sharp } of plan.mechanics) if (MECHANICS[id][action]) MECHANICS[id][action](p, hard, from, sharp);
   };
   each('shape');
   p.capture = p.radius + p.arcGap;
@@ -105,7 +106,10 @@ function* nextPlanet(before, from, plan) {
     }
     // Still too hard: make this jump simpler and try again
     const extra = plan.mechanics.findLastIndex(m => MECHANICS[m.id].place !== 'orbit');
-    if (extra >= 0) plan.mechanics.splice(extra, 1);
+    if (from.sharp && round > 0 && from.capturedAt === null) {
+      MECHANICS[from.sharp].setup(from, 0.5, null, false); // the sharp version becomes a normal one
+      from.sharp = '';
+    } else if (extra >= 0) plan.mechanics.splice(extra, 1);
     else {
       plan.distance = SETTINGS.journey.parts[0].distance;
       plan.tapWindowMs *= 0.9;
@@ -117,7 +121,12 @@ function* nextPlanet(before, from, plan) {
 // ---------- Which complications a planet gets ----------
 
 const known = ids => ids.filter(isEnabled);
-const withHardness = (ids, hard) => ids.map(id => ({ id, hard: hard() }));
+// At most one of the mechanics becomes sharp
+function withStrength(ids, hard, sharpChance) {
+  const strong = ids.filter(id => MECHANICS[id].set.sharp);
+  const sharp = strong.length && dice() < sharpChance ? pick(strong) : '';
+  return ids.map(id => ({ id, hard: hard(), sharp: id === sharp }));
+}
 
 // Endless: any mix at any moment. Complications are counted per jump: some sit on the planet
 // the ball leaves (orbit), others on the planet it flies to (arc and space).
@@ -139,7 +148,7 @@ function endlessPlan(from) {
     (MECHANICS[id].place === 'orbit' ? mine : arrivals).push(id);
   }
   return {
-    mechanics: withHardness([...arriving, ...mine], dice),
+    mechanics: withStrength([...arriving, ...mine], dice, 0),
     arrivals,
     orbitSeconds: between(set.orbitSeconds), distance: set.distance, tapWindowMs: set.tapWindowMs,
   };
@@ -157,7 +166,7 @@ function journeyPlan(level, index) {
   const ids = level.mechanic ? [level.mechanic] : [];
   const friends = known(level.familiar).filter(id => canJoin(id, ids));
   if (part.familiar && friends.length) ids.push(friends[index % friends.length]);
-  return { ...part, mechanics: withHardness(known(ids), () => part.hard) };
+  return { ...part, mechanics: withStrength(known(ids), () => part.hard, 0) };
 }
 
 function wavePlan(level, index) {
@@ -170,5 +179,5 @@ function wavePlan(level, index) {
     if (!options.length) break;
     ids.push(pick(options));
   }
-  return { ...level, mechanics: withHardness(ids, () => wave.hard) };
+  return { ...level, mechanics: withStrength(ids, () => wave.hard, level.sharpChance || 0) };
 }

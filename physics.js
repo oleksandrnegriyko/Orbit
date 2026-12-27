@@ -15,7 +15,7 @@ const blend = (range, hard) => range.easy + (range.hard - range.easy) * hard;
 //           'orbit': changes how the ball moves after a catch
 //           'space': something between the planets
 //   shape(planet, hard)           before the planet is placed (its size)
-//   setup(planet, hard, from)     after it is placed
+//   setup(planet, hard, from, sharp)   after it is placed. sharp: the strongest version
 //   orbit(state, planet, dt)      every step while the ball orbits
 //   flight(ball, planet, dt, t)   every step of a flight, returns true if the ball is destroyed
 //   drawArc / drawSpace           its look
@@ -32,7 +32,7 @@ const canJoin = (id, others) => !others.includes(id)
 
 // The state of a ball that has just touched the arc of planet p
 function startOrbit(p, angle, dist, dir) {
-  return { angle, dist, dir, time: 0, turned: 0, leg: 0, speed: 1, target: p.orbit, warn: false, ended: false };
+  return { angle, dist, dir, time: 0, turned: 0, leg: 0, legs: 0, speed: 1, target: p.orbit, warn: false, ended: false };
 }
 
 // One step in orbit. state.ended becomes true when the time on this planet is over
@@ -119,7 +119,9 @@ function* jumpComfort(from, to, needMs, others = []) {
   const moving = planets.some(p => p.gapSpin || p.rocks);
   const curved = planets.some(p => p.hole);
 
-  const entries = timed || has('reverse') ? [Math.PI / 2 - 1.2, Math.PI / 2, Math.PI / 2 + 1.2] : [Math.PI / 2];
+  // Where the ball may arrive. When time is very short, every side is checked
+  const entries = from.sharp === 'spiral' ? [0, 1, 2, 3, 4, 5, 6, 7].map(i => Math.PI / 2 + i * TAU / 8)
+    : timed || has('reverse') ? [Math.PI / 2 - 1.2, Math.PI / 2, Math.PI / 2 + 1.2] : [Math.PI / 2];
   // Moving obstacles are checked for arrivals at different moments. When time is limited, more of them
   const moments = !moving ? [0] : Array.from({ length: timed ? 10 : 4 }, (_, i) => i * (timed ? 1.37 : 7.3));
   // Below this even the slowest spin would not help, so there is no point in looking further
