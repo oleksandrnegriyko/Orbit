@@ -2,88 +2,277 @@
 // Change the numbers, save the file and refresh the page in the browser.
 //
 // The playfield is always 400 units wide, on any screen.
-// from and to are the values where difficulty starts growing and where it stops (at maxScore).
+// Where there is easy and hard, the game picks a value between them.
 
 const SETTINGS = {
-  // ---------- TESTING ----------
-  // The score to start from. Normally 0. If it is not 0, the best score is not saved.
-  // 10: narrow arcs, 20: melting arcs, 30: gaps and long distances, 45: double arcs, 80: widest gaps.
-  startScore: 0,
+  // ---------- TESTING (everything off by default) ----------
+  // While any of these is on, nothing is saved on the device.
+  test: {
+    unlockAll: false,      // true: every Journey level is open
+    coreWave: 1,           // 1 to 5: which wave of the final level to start from
+    startAtFinish: false,  // true: a level starts on its last planet, right before the finish line
+    onlySharp: false,      // Endless: mechanics always come in their sharp version, if they have one
+    onlyMechanic: '',      // Endless shows only this one, for example 'spiral'. Names are in mechanics below
+  },
 
   // ---------- POINTS ----------
-  points: {
-    next: 1,     // caught the next planet
-    flyover: 2,  // flew over a planet (this is the total, not a bonus on top)
+  points: [1, 2, 3],       // the next planet, flying over one, flying over two or more
+  popupColors: ['#ffffff', '#ffffff', '#FFE27A'],
+
+  // ---------- MECHANICS ----------
+  // enabled: false removes a mechanic from the whole game.
+  // danger: when an arc has several complications, the highest one gives it its color.
+  normalColor: '#C9D3E6',
+  mechanics: {
+    narrow: {
+      enabled: true, danger: 1, color: '#35E0FF',
+      share: { easy: 0.4, hard: 0.25 },      // share of the normal distance between planet and arc
+    },
+    melt: {
+      enabled: true, danger: 6, color: '#FF8A2B',
+      seconds: { easy: 5, hard: 2.6 },       // how long the arc takes to melt
+      minTurns: 1.3,                         // but never faster than this many turns
+    },
+    gap: {
+      enabled: true, danger: 4, color: '#A97BFF',
+      degrees: { easy: 35, hard: 100 },      // size of the hole
+      shiftMax: 40,                          // the hole is shifted left or right by up to this many degrees
+      windowShare: 1.2,                      // the right moment to tap lasts longer than usual
+    },
+    accelerate: {
+      enabled: true, danger: 2, color: '#B6F23C',
+      perTurn: { easy: 1.15, hard: 1.35 },   // how many times faster after each turn
+      limit: { easy: 1.5, hard: 1.9 },       // top speed compared to the start
+      sharp: { perTurn: 1.8, limit: 2.4 },   // three arrows instead of two
+    },
+    reverse: {
+      enabled: true, danger: 3, color: '#2EE6A6',
+      turns: { easy: 2, hard: 1 },           // turns between direction changes
+      // Double arrows. The first turn back comes early, and every second leg is shorter
+      sharp: { turns: { easy: 0.8, hard: 0.6 }, first: 0.5, back: 0.75 },
+      warnSeconds: 0.5,                      // blinks this long before the change
+    },
+    spin: {
+      enabled: true, danger: 5, color: '#FF5FC4',
+      degrees: { easy: 40, hard: 95 },       // size of the hole
+      speed: { easy: 30, hard: 75 },         // how fast the hole moves, degrees per second
+    },
+    spiral: {
+      enabled: true, danger: 7, color: '#4D7BFF',
+      turns: { easy: 4, hard: 2 },           // turns until the ball touches the planet
+      sharp: { turns: { easy: 1.3, hard: 1.15 } }, // a short tail
+    },
+    asteroids: {
+      enabled: true, color: '#A9B2C6', fill: '#4b5160', // the outline has the color of the planet
+      size: { min: 8, max: 15 },
+      hitShare: 0.82,                        // the hit zone is a little smaller than the rock
+      // Forms: width and height, corners, how uneven
+      forms: [
+        { name: 'round', wide: 1, tall: 1, corners: 11, rough: 0.07 },
+        { name: 'angular', wide: 1.05, tall: 0.92, corners: 7, rough: 0.17 },
+        { name: 'long', wide: 1.35, tall: 0.68, corners: 9, rough: 0.1 },
+        { name: 'shard', wide: 1.2, tall: 0.72, corners: 5, rough: 0.16 },
+        { name: 'double', wide: 1.35, tall: 0.82, corners: 14, rough: 0.05, waist: 0.3 },
+      ],
+      loopSeconds: { easy: 6.5, hard: 4 },   // time for a rock to repeat its path
+      ringCount: { easy: 1, hard: 3 },       // rocks circling the next planet
+      beltOpening: { easy: 170, hard: 115 }, // width of the free space in a belt
+      freeEveryTurns: 2.5,                   // a free moment to jump comes at least this often
+    },
+    blackhole: {
+      enabled: true, color: '#ffffff',
+      distance: { min: 325, max: 385 },      // to the next planet: there must be a way around
+      pullRadius: { easy: 96, hard: 116 },   // the circle of dust: no pull outside it
+      bend: { edge: 0.4, center: 2.2 },      // how strongly the flight bends at the border and in the center
+      coreShare: 0.145,                      // the black center, compared to the circle
+      horizonShare: 0.245,                   // closer than this the ball is swallowed
+      aside: { min: 8, max: 50 },            // how far from the straight way it stands
+      windowShare: 1.35,                     // the right moment to tap must last longer than usual
+      swallowSeconds: 0.75,
+      dust: 180,                             // specks of dust
+      // Dots of the future flight. danger: this way the ball crashes or gets swallowed
+      hint: { size: 2.4, color: '#ffffff', danger: '#ff6474' },
+    },
+  },
+  // These never appear together. (Of the sharp versions there is at most one per jump)
+  neverTogether: [
+    ['melt', 'spiral'], ['accelerate', 'reverse'], ['blackhole', 'asteroids'], ['gap', 'spin'],
+  ],
+
+  // ---------- ENDLESS ----------
+  endless: {
+    // How often a jump has 0, 1, 2 or 3 complications (any numbers, compared to each other)
+    complications: [28, 38, 27, 6.6],
+    maxPerArc: 2,                            // complications on one arc
+    sharpChance: 0.3,                        // how often a mechanic comes in its sharp version, one per jump at most
+    orbitSeconds: { min: 1.5, max: 2.4 },
+    distance: { min: 205, max: 330 },
+    tapWindowMs: 95,                         // see FAIRNESS
   },
 
-  // ---------- WHEN THINGS APPEAR (score) ----------
-  unlock: { narrow: 10, melt: 20, gap: 30, far: 30, double: 45 },
-  maxScore: 60,     // difficulty grows up to this score, then stays the same
-  gapMaxScore: 80,  // gaps keep growing up to this score
-
-  // ---------- ARCS ----------
-  arcGap: 60,                             // normal distance between the planet and its arc
-  narrowShare: { from: 0.4, to: 0.25 },   // narrow arc: share of the normal distance
-  // The gap is always on the side facing the previous planet.
-  gapDegrees: { from: 25, to: 100 },      // gap size in degrees: at unlock.gap and at gapMaxScore
-  gapShiftMax: 40,                        // the gap is shifted left or right by up to this many degrees
-  gapEdgeMax: 90,                         // no edge of the gap goes further than this: 90 = only the near side
-  gapNoRepeatUntil: 50,                   // before this score two gaps never come in a row
-  meltSeconds: { from: 5, to: 2.5 },      // how many seconds the arc takes to melt
-  meltMinTurns: 1.2,                      // but never faster than this many turns
-
-  arcGlow: { width: 11, strength: 0.4 },  // arc glow: width and brightness (0 turns it off)
-
-  // Write colors with six digits after the #, as below
-  arcColors: {
-    normal: '#dfe6f5',  // normal: white
-    narrow: '#ffb52e',  // narrow: orange
-    gap: '#35c8ff',     // with a gap: light blue
-    melt: '#ff5fa8',    // melting: pink
+  // ---------- JOURNEY ----------
+  journey: {
+    // Three parts of a level: up to which planet, how hard (0 to 1), and how fast
+    parts: [
+      { until: 4, hard: 0, orbitSeconds: 2.3, distance: { min: 205, max: 230 }, tapWindowMs: 170 },
+      { until: 12, hard: 0.5, orbitSeconds: 2.0, distance: { min: 205, max: 265 }, tapWindowMs: 130 },
+      { until: 20, hard: 0.75, orbitSeconds: 1.9, distance: { min: 210, max: 295 }, tapWindowMs: 110 },
+    ],
+    bothHard: 0.6,     // two mechanics at once are softer than one
+    // The planets of each level in order. a+b: both at once, a!: the sharp version
+    levels: [
+      {
+        name: 'First Orbit', mechanic: '',
+        planets: [
+          'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal',
+          'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal',
+        ],
+      },
+      {
+        name: 'Precision', mechanic: 'narrow',
+        planets: [
+          'narrow', 'narrow', 'narrow', 'normal', 'narrow', 'narrow', 'normal', 'narrow', 'narrow', 'normal',
+          'narrow', 'normal', 'narrow', 'normal', 'narrow', 'narrow', 'normal', 'narrow', 'narrow', 'normal',
+        ],
+      },
+      {
+        name: 'Meltdown', mechanic: 'melt',
+        planets: [
+          'melt', 'melt', 'melt', 'normal', 'narrow', 'melt', 'normal', 'melt', 'narrow', 'melt',
+          'narrow+melt', 'normal', 'melt', 'narrow', 'narrow+melt', 'melt', 'normal', 'narrow+melt', 'narrow', 'narrow+melt',
+        ],
+      },
+      {
+        name: 'Broken Rings', mechanic: 'gap',
+        planets: [
+          'gap', 'gap', 'gap', 'normal', 'gap', 'melt', 'gap', 'narrow', 'gap', 'melt',
+          'gap+melt', 'gap', 'narrow', 'gap', 'gap+melt', 'normal', 'gap', 'narrow', 'melt', 'gap+melt',
+        ],
+      },
+      {
+        name: 'Overdrive', mechanic: 'accelerate',
+        planets: [
+          'accelerate', 'accelerate', 'accelerate', 'normal', 'gap', 'accelerate', 'melt', 'accelerate', 'normal', 'gap',
+          'narrow+accelerate', 'accelerate!', 'melt', 'narrow+accelerate', 'gap', 'accelerate!', 'normal', 'melt', 'narrow+accelerate', 'accelerate!',
+        ],
+      },
+      {
+        name: 'Reverse', mechanic: 'reverse',
+        planets: [
+          'reverse', 'reverse', 'reverse', 'narrow', 'accelerate', 'reverse', 'melt', 'reverse', 'narrow', 'accelerate',
+          'gap+reverse', 'reverse!', 'melt', 'gap+reverse', 'narrow', 'reverse!', 'accelerate', 'melt', 'gap+reverse', 'reverse!',
+        ],
+      },
+      {
+        name: 'Spin', mechanic: 'spin',
+        planets: [
+          'spin', 'spin', 'spin', 'gap', 'reverse', 'spin', 'accelerate', 'spin', 'gap', 'reverse',
+          'spin+melt', 'spin', 'accelerate!', 'spin+melt', 'gap', 'spin', 'reverse!', 'accelerate', 'spin+melt', 'spin',
+        ],
+      },
+      {
+        name: 'Asteroid Belt', mechanic: 'asteroids',
+        planets: [
+          'asteroids', 'asteroids', 'asteroids', 'spin', 'reverse', 'asteroids', 'accelerate', 'asteroids', 'spin', 'reverse',
+          'narrow+asteroids', 'asteroids', 'accelerate!', 'spin', 'gap+asteroids', 'reverse!', 'accelerate', 'narrow+asteroids', 'asteroids', 'gap+asteroids',
+        ],
+      },
+      {
+        name: 'Spiral', mechanic: 'spiral',
+        planets: [
+          'spiral', 'spiral', 'spiral', 'melt', 'spin', 'spiral', 'asteroids', 'spiral', 'melt', 'spin',
+          'gap+spiral', 'spiral!', 'asteroids', 'gap+spiral', 'melt', 'spiral!', 'spin', 'asteroids', 'gap+spiral', 'spiral!',
+        ],
+      },
+      {
+        name: 'Event Horizon', mechanic: 'blackhole',
+        planets: [
+          'blackhole', 'blackhole', 'blackhole', 'spiral', 'spin', 'blackhole', 'asteroids', 'blackhole', 'spin', 'spiral',
+          'narrow+blackhole', 'blackhole', 'asteroids', 'blackhole+reverse', 'spin', 'narrow+blackhole', 'spiral!', 'blackhole', 'asteroids', 'blackhole+reverse',
+        ],
+      },
+      {
+        name: 'The Core',
+        color: '#ffffff',
+        // Each wave: which complications it mixes ('all' = everything), how hard it is
+        waves: [
+          { mechanics: ['narrow', 'accelerate'], hard: 0.45 },
+          { mechanics: ['gap', 'reverse'], hard: 0.5 },
+          { mechanics: ['melt', 'asteroids'], hard: 0.55 },
+          { mechanics: ['blackhole', 'spin'], hard: 0.6 },
+          { mechanics: 'all', hard: 0.65 },
+        ],
+        wavePlanets: 10,
+        bothChance: 0.5,                     // how often a planet has two complications at once
+        sharpChance: 0.25,                   // how often one of them is in its sharp version
+        orbitSeconds: 1.85, distance: { min: 205, max: 290 }, tapWindowMs: 105,
+      },
+    ],
   },
 
-  // ---------- SPIN SPEED ----------
-  orbitSeconds: 2.0,      // seconds per turn at the start
-  speedUp: 0.4,           // how much faster it gets by maxScore (0.4 = +40%)
-  speedRandomness: 0.1,   // random slowdown of some planets (up to 10%)
-
-  // ---------- DISTANCES ----------
-  // Don't go above 330: the next planet may not fit on the screen.
-  distance: { min: 205, max: 240 },
-  farDistance: { min: 280, max: 330 },
-  farChance: { before: 0.1, after: 0.6 }, // how often a hard planet is far away: before unlock.far and after it
-
-  // ---------- WAVES ----------
-  hardInWave: { min: 2, max: 3 },  // hard planets in a row, followed by one easy planet
-  doubleChance: 0.35,              // how often two complications come at once
-
-  // The first planets of each type in a game are big and slow: how many of them
-  debutPlanets: { narrow: 1, melt: 1, gap: 3 },
-  debutOrbitSeconds: 2.4,
+  // ---------- FINISH LINE ----------
+  finish: {
+    distance: 235,        // from the last planet up to the line
+    pullDistance: 110,    // where the ball starts to feel the line
+    slowMotion: 0.55,     // speed of time close to the line
+    zoom: 1.09,           // how close the camera comes
+    seconds: 2,           // length of the animation
+    coreSeconds: 3.4,     // the same for the final level
+    rays: 14, coreRays: 26,
+    shake: 5, coreShake: 9,
+  },
+  checkpointFlashSeconds: 0.45,
 
   // ---------- FAIRNESS ----------
-  // For how many milliseconds per turn a tap leads to a catch. Higher = easier.
-  // If there is less time, the game picks another planet or slows the spin down.
-  tapWindowMs: { easy: 220, hard: { from: 105, to: 80 } },
-  // The same for arcs with a gap. Only hits on the solid part of the arc count here.
-  gapTapWindowMs: { from: 120, to: 70 },
+  // tapWindowMs (above) is how long the right moment to tap lasts. Higher = easier.
+  // If a random jump is too hard, the game tries another one or slows the spin down.
+  fairness: {
+    attempts: 12,          // random versions to try before making the jump simpler
+    levelRounds: 6,        // Journey tries this many times more, so levels keep their planets
+    leastWindowMs: 95,     // and never goes below this
+    slowestOrbit: 3.2,     // the spin is never slowed below this many seconds per turn
+    fastShare: 0.6,        // at top speed an accelerating arc may leave this share of the window
+    screenHeight: 667,     // the shortest screen the jumps must fit on
+  },
 
   // ---------- PLANETS AND THE BALL ----------
   planetRadius: { min: 20, max: 42 },
-  narrowRadiusMin: 30,  // planets with a narrow arc are never smaller: they would be almost impossible to hit
+  narrowRadiusMin: 30,     // planets with a narrow arc are never smaller
+  arcGap: 60,              // normal distance between the planet and its arc
   ballRadius: 7,
-  orbitGap: 18,        // distance from the planet to the orbiting ball
-  crashGap: 4,         // closer than this to the surface counts as a crash
-  flightSpeed: 520,    // flight speed (units per second)
-  landingSpeed: 9,     // how sharply the ball settles into orbit after a catch
+  orbitGap: 18,            // distance from the planet to the orbiting ball
+  crashGap: 4,             // closer than this to the surface counts as a crash
+  flightSpeed: 520,        // units per second
+  landingSpeed: 9,         // how sharply the ball settles into orbit
 
   // ---------- SCREEN AND ANIMATION ----------
-  planetsAhead: 3,       // how many planets to create in advance
-  planetAt: 0.8,         // where the current planet sits on the screen (0 = top, 1 = bottom)
-  cameraSpeed: 5,        // how fast the camera moves up
-  trailSeconds: 0.45,    // trail length
-  fadeSeconds: 0.5,      // how long a planet you left takes to fade
-  dustSeconds: 0.5,      // how long the ball takes to crumble into dust
-  dustParticles: 46,     // number of dust specks
-  dustSpeed: 110,        // how far they fly apart
+  planetsAhead: 6,         // how many planets to create in advance
+  planetAt: 0.8,           // where the current planet sits on the screen (0 = top, 1 = bottom)
+  cameraSpeed: 5,
+  trailSeconds: 0.45,
+  fadeSeconds: 0.5,
+  dustSeconds: 0.5,
+  dustParticles: 46,
+  dustSpeed: 110,
+  arcGlow: { width: 17, strength: 0.5 },                                   // wide and soft
+  planetLook: { saturation: 72, light: 53, glow: 0.5, glowSize: 3 },       // glowSize: compared to the planet
+
+  // ---------- MAIN MENU ----------
+  menu: {
+    journeyColor: '#3FA9FF',
+    endlessColor: '#D04BFF',
+    atlasColor: '#1FD6C1',
+    logoColor: '#FF9838',
+    logoRing: '#FFD36B',
+    orbitSeconds: 2.6,
+    flightSeconds: 0.5,         // the ball flies to the other planet
+    tapGuardSeconds: 0.35,      // ignore taps this long after landing, so a double tap never starts a game
+    fallingStarEvery: { min: 1.5, max: 4 },
+    eventPause: { min: 3, max: 6 }, // between the saucer, the comet, the satellite and the constellation
+  },
+  map: {
+    spacing: 128,               // distance between levels, bottom to top
+    x: [200, 112, 238, 306, 176, 92, 214, 312, 184, 96, 214],
+    unlockSeconds: 1.3,         // the line is drawn and the next planet lights up
+  },
 };

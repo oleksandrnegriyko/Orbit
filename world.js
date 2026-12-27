@@ -1,229 +1,189 @@
-// PLANET FACTORY: creates random planets and makes sure each one can be reached.
+// PLANET FACTORY: creates planets and makes sure each one can be reached.
 
-const WORLD_WIDTH = 400;   // playfield width in game units
 const EDGE = 8;            // margin between a capture zone and the screen edge
-const TAU = Math.PI * 2;   // full circle
 const PATTERNS = ['stripes', 'craters', 'dots', 'ring', 'swirl', 'plain'];
-const ARC_TYPES = ['narrow', 'melt', 'gap'];
 
-const random = (min, max) => min + Math.random() * (max - min);
-const between = range => random(range.min, range.max);
-const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-const mix = (range, t) => range.from + (range.to - range.from) * t;
+// ---------- Randomness ----------
+// Journey levels use a fixed seed, so a level always looks the same. Endless is truly random.
+let dice = Math.random;
+const rand = (min, max) => min + dice() * (max - min);
+const between = range => rand(range.min, range.max);
+const pick = list => list[Math.floor(dice() * list.length)];
 
-// How far difficulty has grown at this score: 0 = just started, 1 = maximum.
-// start is the score where the growth begins (each arc type has its own), end is where it stops.
-const progress = (score, start = 0, end = SETTINGS.maxScore) => clamp((score - start) / (end - start), 0, 1);
-
-// ---------- Flight geometry ----------
-
-// Angles used to test jumps: every half degree. Computed once for speed
-const ANGLES = Array.from({ length: 720 }, (_, i) => ({ cos: Math.cos(i / 720 * TAU), sin: Math.sin(i / 720 * TAU) }));
-
-// Whether an angle falls into the gap of the arc
-function inGap(p, angle) {
-  if (!p.gapSize) return false;
-  const diff = Math.atan2(Math.sin(angle - p.gapAngle), Math.cos(angle - p.gapAngle));
-  return Math.abs(diff) < p.gapSize / 2;
-}
-
-const isCrash = (p, distance) => distance <= p.radius + SETTINGS.crashGap;
-
-// Where a straight flight crosses the arc line. null = it misses.
-// Both the game and the fairness check use this calculation, so they always agree.
-function crossArc(p, x, y, vx, vy) {
-  const dx = p.x - x, dy = p.y - y;
-  const along = dx * vx + dy * vy;             // distance to the point closest to the center
-  const miss = Math.abs(dx * vy - dy * vx);    // how far from the center the ball will pass
-  if (miss >= p.capture) return null;
-  const half = Math.sqrt(p.capture ** 2 - miss ** 2);
-  const angleAt = way => Math.atan2(y + vy * way - p.y, x + vx * way - p.x);
-  const at = along - half;
-  return {
-    along, miss, at,
-    angle: angleAt(at),               // where it flies in
-    exitAngle: angleAt(along + half), // where it would fly out on the other side
+function seededDice(seed) {
+  let a = seed * 2654435761 >>> 0;
+  return () => {
+    a = a + 0x6D2B79F5 | 0;
+    let r = Math.imul(a ^ a >>> 15, 1 | a);
+    r = r + Math.imul(r ^ r >>> 7, 61 | r) ^ r;
+    return ((r ^ r >>> 14) >>> 0) / 4294967296;
   };
-}
-
-// What happens when flying straight from (x, y) (vx, vy is a unit direction).
-// Returns the first planet in the list that catches the ball or that it crashes into.
-// solid = true: caught by the solid part of the arc, not from inside after a flight through the gap.
-function traceFlight(x, y, vx, vy, planets) {
-  let first = null;
-  for (const p of planets) {
-    const cross = crossArc(p, x, y, vx, vy);
-    if (!cross || cross.along <= 0 || (first && first.at < cross.at)) continue;
-    if (!inGap(p, cross.angle)) first = { planet: p, at: cross.at, caught: true, solid: true };
-    // Flew in through the gap: it either crashes into the planet or is caught by the far side of the arc
-    else if (isCrash(p, cross.miss)) first = { planet: p, at: cross.at, caught: false, solid: false };
-    else if (!inGap(p, cross.exitAngle)) first = { planet: p, at: cross.at, caught: true, solid: false };
-  }
-  return first;
-}
-
-// For how many milliseconds in a row per turn a tap sends the ball into the solid part of the arc.
-// Checks both spin directions and takes the worse one.
-function tapWindowMs(from, targets) {
-  const steps = ANGLES.length;
-  let worst = Infinity;
-  for (const dir of [1, -1]) {
-    const good = [];
-    for (const { cos, sin } of ANGLES) {
-      const hit = traceFlight(from.x + cos * from.orbit, from.y + sin * from.orbit, -sin * dir, cos * dir, targets);
-      good.push(Boolean(hit && hit.solid));
-    }
-    // Go around twice so the window is not cut where 360 degrees meets 0
-    let run = 0, longest = 0;
-    for (let i = 0; i < steps * 2; i++) {
-      run = good[i % steps] ? run + 1 : 0;
-      longest = Math.max(longest, run);
-    }
-    worst = Math.min(worst, longest);
-  }
-  return worst / steps * from.period * 1000;
-}
-
-// ---------- What the next planet will be ----------
-
-// Generator memory for one game: how many planets of each type have appeared,
-// whether the last planet had a gap, and how many hard planets are left in the wave
-const newWave = () => ({
-  count: { narrow: 0, melt: 0, gap: 0 },
-  lastHadGap: false,
-  hardLeft: Math.round(between(SETTINGS.hardInWave)),
-});
-
-const pick = list => list[Math.floor(Math.random() * list.length)];
-
-function planPlanet(score, wave) {
-  const plan = { score, types: [], easy: true, debut: false, far: false };
-  if (!ARC_TYPES.some(t => score >= SETTINGS.unlock[t])) return plan; // start of the game: normal arcs only
-  if (wave.hardLeft === 0) {                                          // the wave is over: an easy planet
-    wave.hardLeft = Math.round(between(SETTINGS.hardInWave));
-    return plan;
-  }
-  wave.hardLeft--;
-  plan.easy = false;
-
-  const gapAllowed = !wave.lastHadGap || score >= SETTINGS.gapNoRepeatUntil;
-  const open = ARC_TYPES.filter(t => score >= SETTINGS.unlock[t] && (t !== 'gap' || gapAllowed));
-  const isDebut = t => wave.count[t] < SETTINGS.debutPlanets[t];
-
-  // Introduce new types first, starting with the most recent one
-  const unseen = open.filter(t => wave.count[t] === 0).sort((a, b) => SETTINGS.unlock[b] - SETTINGS.unlock[a]);
-  const type = unseen[0] || pick(open);
-  plan.types = [type];
-  if (isDebut(type)) {
-    plan.debut = true;
-    return plan;
-  }
-
-  // The second complication is never a type the player is still getting used to
-  const others = open.filter(t => t !== type && !isDebut(t));
-  if (score >= SETTINGS.unlock.double && others.length && Math.random() < SETTINGS.doubleChance) {
-    plan.types.push(pick(others));
-  }
-  plan.far = Math.random() < (score >= SETTINGS.unlock.far ? SETTINGS.farChance.after : SETTINGS.farChance.before);
-  return plan;
-}
-
-function remember(planet, wave) {
-  for (const t of planet.types) wave.count[t]++;
-  wave.lastHadGap = planet.types.includes('gap');
 }
 
 // ---------- Creating a planet ----------
+// plan: { mechanics: [{ id, hard, sharp }], orbitSeconds, distance: { min, max }, tapWindowMs }
 
 function makePlanet(index, plan, from) {
-  // A new type is first shown in its easiest form
-  const grown = type => plan.debut ? 0 : progress(plan.score, SETTINGS.unlock[type]);
-  const has = type => plan.types.includes(type);
-  const { max } = SETTINGS.planetRadius;
-  const min = has('narrow') ? SETTINGS.narrowRadiusMin : SETTINGS.planetRadius.min;
-
-  const radius = plan.debut ? max : random(min, max);
-  const arcGap = SETTINGS.arcGap * (has('narrow') ? mix(SETTINGS.narrowShare, grown('narrow')) : 1);
-  const capture = radius + arcGap;
-
-  let x = WORLD_WIDTH / 2, y = 0;
-  if (from) {
-    // Capture zones of neighboring planets must not overlap
-    const wanted = between(plan.far ? SETTINGS.farDistance : SETTINGS.distance);
-    const dist = Math.max(wanted, from.capture + capture + 10);
-    // The sideways shift is random, but the whole capture zone stays on screen
-    x = random(
-      Math.max(EDGE + capture, from.x - dist * 0.75),
-      Math.min(WORLD_WIDTH - EDGE - capture, from.x + dist * 0.75));
-    y = from.y - Math.sqrt(dist * dist - (x - from.x) ** 2); // the y axis points down, so higher = minus
-  }
-
-  // Easy planets spin at the starting speed, hard ones speed up with the score
-  const speed = 1 + SETTINGS.speedUp * (plan.easy && plan.score >= SETTINGS.unlock.narrow ? 0 : progress(plan.score));
-  const period = plan.debut ? SETTINGS.debutOrbitSeconds
-    : SETTINGS.orbitSeconds / speed * (from ? 1 + random(0, SETTINGS.speedRandomness) : 1);
-
-  // The gap faces the previous planet, shifted left or right but never onto the far side.
-  // Its size depends only on the score, even on debut planets
-  const gapGrowth = progress(plan.score, SETTINGS.unlock.gap, SETTINGS.gapMaxScore);
-  const gapDegrees = has('gap') ? mix(SETTINGS.gapDegrees, gapGrowth) : 0;
-  const shift = Math.min(SETTINGS.gapShiftMax, SETTINGS.gapEdgeMax - gapDegrees / 2);
-  const gapSize = gapDegrees * TAU / 360;
-  const gapAngle = from ? Math.atan2(from.y - y, from.x - x) + random(-shift, shift) * TAU / 360 : 0;
-
-  // The least time to tap that this planet must leave
-  const hardWindow = has('gap') ? mix(SETTINGS.gapTapWindowMs, gapGrowth)
-    : mix(SETTINGS.tapWindowMs.hard, progress(plan.score, SETTINGS.unlock.narrow));
-
-  return {
-    index, x, y, radius, capture, period, gapSize, gapAngle,
-    types: plan.types, easy: plan.easy, debut: plan.debut, score: plan.score,
-    orbit: radius + Math.min(SETTINGS.orbitGap, arcGap * 0.9),
-    meltWanted: has('melt') ? mix(SETTINGS.meltSeconds, grown('melt')) : 0,
-    needMs: plan.easy ? SETTINGS.tapWindowMs.easy : hardWindow,
-    hue: random(0, 360),
-    pattern: pick(PATTERNS),
-    tilt: random(-0.7, 0.7),
+  const ids = plan.mechanics.map(m => m.id);
+  const p = {
+    index, mechanics: ids, tapWindowMs: plan.tapWindowMs,
+    sharp: (plan.mechanics.find(m => m.sharp) || { id: '' }).id, // which mechanic is in its sharp version
+    radius: between({ ...SETTINGS.planetRadius, ...(ids.includes('narrow') && { min: SETTINGS.narrowRadiusMin }) }),
+    arcGap: SETTINGS.arcGap,
+    period: plan.orbitSeconds,
+    gapSize: 0, gapAngle: 0, gapSpin: 0,   // the hole in the arc
+    room: 10,                              // free space needed before this planet
+    x: WORLD_WIDTH / 2, y: 0,
+    color: arcColor(ids),
+    hue: rand(0, 360), pattern: pick(PATTERNS), tilt: rand(-0.7, 0.7),
     // Random spots for craters and dots (as a share of the radius)
     spots: Array.from({ length: 9 }, () => {
-      const a = random(0, TAU), r = Math.sqrt(Math.random()) * 0.85;
-      return { x: Math.cos(a) * r, y: Math.sin(a) * r, r: random(0.09, 0.24) };
+      const a = rand(0, TAU), r = Math.sqrt(dice()) * 0.85;
+      return { x: Math.cos(a) * r, y: Math.sin(a) * r, r: rand(0.09, 0.24) };
     }),
-    capturedAt: null, // when the ball was caught (melting is timed from here)
+    capturedAt: null, // when the ball was caught
     leftAt: null,     // when the ball left or flew over (the planet fades after that)
-    entered: false,   // the ball flew in through the gap
-    passed: false,    // and flew back out through the gap too
+  };
+  const each = action => {
+    for (const { id, hard, sharp } of plan.mechanics) if (MECHANICS[id][action]) MECHANICS[id][action](p, hard, from, sharp);
+  };
+  each('shape');
+  p.capture = p.radius + p.arcGap;
+  p.orbit = p.radius + Math.min(SETTINGS.orbitGap, p.arcGap * 0.9);
+
+  if (from) {
+    // Capture zones of neighboring planets must not overlap
+    const dist = Math.max(between(p.farther || plan.distance), from.capture + p.capture + p.room);
+    // The sideways shift is random, but the whole capture zone stays on screen
+    p.x = rand(
+      Math.max(EDGE + p.capture, from.x - dist * 0.75),
+      Math.min(WORLD_WIDTH - EDGE - p.capture, from.x + dist * 0.75));
+    p.y = from.y - Math.sqrt(dist * dist - (p.x - from.x) ** 2); // the y axis points down, so higher = minus
+  }
+  each('setup');
+  p.orbitMechanics = ids.map(id => MECHANICS[id]).filter(m => m.orbit);
+  p.spaceMechanics = ids.map(id => MECHANICS[id]).filter(m => m.flight);
+  return p;
+}
+
+// The most dangerous complication gives the arc its color
+function arcColor(ids) {
+  const main = ids.map(id => MECHANICS[id]).filter(m => m.place !== 'space').sort((a, b) => b.set.danger - a.set.danger)[0];
+  return main ? main.set.color : SETTINGS.normalColor;
+}
+
+const firstPlanet = (index = 0) => makePlanet(index, { mechanics: [], orbitSeconds: 2.2, tapWindowMs: 170 });
+
+// Creates the planet that follows from. before is the planet preceding from, if there is one.
+// A generator, like jumpComfort: long work is split into small pieces.
+function* nextPlanet(before, from, plan) {
+  const rules = SETTINGS.fairness;
+  plan = { ...plan, mechanics: [...plan.mechanics] };
+  for (let round = 0; ; round++) {
+    let best = null, comfort = 0;
+    // Try different random versions until a fair one comes up
+    for (let i = 0; i < rules.attempts && comfort < 1; i++) {
+      const p = makePlanet(from.index + 1, plan, from);
+      if (p.rejected) continue; // a mechanic found no room for itself
+      const c = yield* jumpComfort(from, p, plan.tapWindowMs);
+      if (c <= comfort) continue;
+      // The new planet must not get in the way of the previous jump
+      const inTheWay = before && (p.gapSize || p.spaceMechanics.length);
+      if (inTheWay && (yield* jumpComfort(before, from, before.nextWindowMs, [p])) < 0.95) continue;
+      best = p;
+      comfort = c;
+    }
+    // Almost fair: slow the spin down a little
+    for (let i = 0; best && comfort < 1 && i < 3; i++) {
+      const slower = from.period * Math.max(1.05, 1.03 / comfort);
+      if (slower > rules.slowestOrbit) break;
+      from.period = slower;
+      comfort = yield* jumpComfort(from, best, plan.tapWindowMs);
+    }
+    if (best && comfort >= 1) {
+      if (before) before.samples = null; // not needed any more
+      from.nextWindowMs = plan.tapWindowMs;
+      return best;
+    }
+    // Levels keep what was planned as long as possible: other random versions, a bit less time to tap
+    if (plan.keep && round < rules.levelRounds) {
+      plan.tapWindowMs = Math.max(rules.leastWindowMs, plan.tapWindowMs * 0.85);
+      continue;
+    }
+    // Still too hard: make this jump simpler and try again
+    const extra = plan.mechanics.findLastIndex(m => MECHANICS[m.id].place !== 'orbit');
+    if (from.sharp && round > 0 && from.capturedAt === null) {
+      MECHANICS[from.sharp].setup(from, 0.5, null, false); // the sharp version becomes a normal one
+      from.sharp = '';
+    } else if (extra >= 0) plan.mechanics.splice(extra, 1);
+    else {
+      plan.distance = SETTINGS.journey.parts[0].distance;
+      plan.tapWindowMs *= 0.9;
+      from.period = Math.min(rules.slowestOrbit, from.period * 1.1);
+    }
+  }
+}
+
+// ---------- Which complications a planet gets ----------
+
+const known = ids => ids.filter(isEnabled);
+// At most one of the mechanics becomes sharp
+function withStrength(ids, hard, sharpChance) {
+  const strong = ids.filter(id => MECHANICS[id].set.sharp);
+  const sharp = strong.length && dice() < sharpChance ? pick(strong) : '';
+  return ids.map(id => ({ id, hard: hard(), sharp: id === sharp }));
+}
+
+// Endless: any mix at any moment. Complications are counted per jump: some sit on the planet
+// the ball leaves (orbit), others on the planet it flies to (arc and space).
+function endlessPlan(from) {
+  const set = SETTINGS.endless, only = SETTINGS.test.onlyMechanic;
+  const all = known(Object.keys(MECHANICS)).filter(id => !only || id === only);
+  const arriving = from.nextArrivals || []; // chosen earlier for the jump that leads here
+
+  // Choose the complications of the jump that will start from this planet
+  let left = weighted(set.complications);
+  if (only) left = 1;
+  const mine = [], arrivals = [];
+  while (left-- > 0) {
+    const options = all.filter(id => canJoin(id, [...mine, ...arrivals])
+      && (MECHANICS[id].place !== 'orbit' || (canJoin(id, arriving)
+        && [...arriving, ...mine].filter(o => MECHANICS[o].place !== 'space').length < set.maxPerArc)));
+    if (!options.length) break;
+    const id = pick(options);
+    (MECHANICS[id].place === 'orbit' ? mine : arrivals).push(id);
+  }
+  return {
+    mechanics: withStrength([...arriving, ...mine], dice, SETTINGS.test.onlySharp ? 1 : set.sharpChance),
+    arrivals,
+    orbitSeconds: between(set.orbitSeconds), distance: set.distance, tapWindowMs: set.tapWindowMs,
   };
 }
 
-// How many seconds the arc takes to melt. Uses the final spin speed,
-// so there is always time for meltMinTurns turns.
-const meltTime = p => p.meltWanted && Math.max(p.meltWanted, p.period * SETTINGS.meltMinTurns);
+function weighted(weights) {
+  let roll = dice() * weights.reduce((a, b) => a + b, 0);
+  return weights.findIndex(w => (roll -= w) < 0);
+}
 
-const firstPlanet = () => makePlanet(0, { score: 0, types: [], easy: true });
+// Journey: the settings say what each planet of a level has
+function journeyPlan(level, index) {
+  if (level.waves) return wavePlan(level, index);
+  const part = SETTINGS.journey.parts.find(p => index <= p.until) || SETTINGS.journey.parts.at(-1);
+  const names = level.planets[index - 1].split('+'), hard = part.hard * (names.length > 1 ? SETTINGS.journey.bothHard : 1);
+  const mechanics = names.map(name => ({ id: name.replace('!', ''), hard, sharp: name.endsWith('!') }))
+    .filter(m => isEnabled(m.id)); // 'normal' is not a mechanic, so it gives a plain arc
+  return { ...part, mechanics, keep: true };
+}
 
-// Creates the planet that follows from. before is the planet preceding from (if it still exists).
-function nextPlanet(before, from, score, wave) {
-  const plan = planPlanet(score, wave);
-  let best = null, bestShare = 0;
-  // Try different random versions until a fair one comes up
-  for (let i = 0; i < 30 && bestShare < 1; i++) {
-    const p = makePlanet(from.index + 1, plan, from);
-    const share = tapWindowMs(from, [p]) / p.needMs;
-    if (share <= bestShare) continue;
-    // The new planet must not get in the way of the previous jump (only a gap can do that)
-    if (before && p.gapSize && tapWindowMs(before, [from, p]) < before.windowNeed) continue;
-    best = p;
-    bestShare = share;
+function wavePlan(level, index) {
+  const wave = level.waves[Math.min(level.waves.length - 1, Math.floor((index - 1) / level.wavePlanets))];
+  const pool = known(wave.mechanics === 'all' ? Object.keys(MECHANICS) : wave.mechanics);
+  const ids = [];
+  const count = dice() < level.bothChance ? 2 : 1;
+  while (ids.length < count) {
+    const options = pool.filter(id => canJoin(id, ids));
+    if (!options.length) break;
+    ids.push(pick(options));
   }
-  // Fallback if the new planet always got in the way: a normal arc without a gap never does
-  if (!best) {
-    best = makePlanet(from.index + 1, { ...plan, types: [], easy: true, far: false }, from);
-    bestShare = tapWindowMs(from, [best]) / best.needMs;
-  }
-  // Reachability guarantee: if there is still too little time to tap, slow the spin down
-  if (bestShare < 1) from.period /= bestShare;
-  from.windowNeed = Math.min(best.needMs, tapWindowMs(from, [best])) - 0.001;
-  remember(best, wave);
-  return best;
+  return { ...level, mechanics: withStrength(ids, () => wave.hard, level.sharpChance), keep: true };
 }

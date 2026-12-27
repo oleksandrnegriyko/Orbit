@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>orbit</title>
-<meta name="claude:search" content="Minimalist one-tap arcade game: a ball circles a planet, and a tap releases it in a straight line toward the next one. Black space, stars, bright random planets, glowing capture arcs, score and best score.">
+<meta name="claude:search" content="Minimalist one-tap arcade game: a ball circles a planet, and a tap releases it toward the next one. Journey with 11 levels on a constellation map, and Endless with random arcs, asteroids and black holes.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#000000">
 <style>
@@ -20,9 +20,25 @@
 </head>
 <body>
 <canvas id="game" role="img" aria-label="orbit game: tap, click or press Space to release the ball"></canvas>
-<!-- Order matters: settings first, then planets, then the game -->
-<script src="settings.js"></script>
-<script src="world.js"></script>
-<script src="game.js"></script>
+<!-- Order matters. After changing any file, raise the number after ?v= so browsers load the new one -->
+<script src="settings.js?v=7"></script>
+<script src="physics.js?v=7"></script>
+<script src="mechanics/narrow.js?v=7"></script>
+<script src="mechanics/melt.js?v=7"></script>
+<script src="mechanics/gap.js?v=7"></script>
+<script src="mechanics/accelerate.js?v=7"></script>
+<script src="mechanics/reverse.js?v=7"></script>
+<script src="mechanics/spin.js?v=7"></script>
+<script src="mechanics/spiral.js?v=7"></script>
+<script src="mechanics/asteroids.js?v=7"></script>
+<script src="mechanics/blackhole.js?v=7"></script>
+<script src="world.js?v=7"></script>
+<script src="draw.js?v=7"></script>
+<script src="play.js?v=7"></script>
+<script src="journey.js?v=7"></script>
+<script src="atlas.js?v=7"></script>
+<script src="menu.js?v=7"></script>
+<script src="map.js?v=7"></script>
+<script src="main.js?v=7"></script>
 </body>
 </html>
