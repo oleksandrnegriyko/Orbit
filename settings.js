@@ -175,7 +175,8 @@ const SETTINGS = {
   menu: {
     journeyColor: '#3FA9FF',
     endlessColor: '#D04BFF',
-    logoColor: '#4BE38A',
+    logoColor: '#FF9838',
+    logoRing: '#FFD36B',
     orbitSeconds: 2.6,
     flightSeconds: 0.5,         // the ball flies to the other planet
     tapGuardSeconds: 0.35,      // ignore taps this long after landing, so a double tap never starts a game

@@ -191,28 +191,40 @@ const MENU = {
     }
     drawPicker(this.picker, CHOICES[this.picker.chosen].color);
   },
-  // A small green planet with its own ball stands for the letter O
+  // An orange planet with golden rings stands for the letter O. A ball flies along the rings
   drawLogo(clock) {
-    const y = H * 0.17, size = 64, r = 19;
+    const { logoColor, logoRing } = SETTINGS.menu;
+    const y = H * 0.135, size = 64, r = 17, half = r * 2.05;
     ctx.font = `300 ${size}px ${FONT}`;
-    const word = ctx.measureText('rbit').width, gap = 17, left = (W - word - gap - r * 2) / 2;
-    const x = left + r, color = SETTINGS.menu.logoColor;
+    const word = ctx.measureText('rbit').width, gap = 9, left = (W - word - gap - half * 2) / 2;
     drawGlow(W / 2, y, 150, '#ffffff', 0.09);
-    drawGlow(x, y + 4, r * 2.6, color, 0.7);
     ctx.save();
-    ctx.translate(x, y + 4);
-    drawBody({ radius: r, hue: 145, tilt: 0.3, pattern: 'craters', spots: far[0].spots }, color);
+    ctx.translate(left + half, y + 4);
+    drawGlow(0, 0, r * 3, logoColor, 0.75);
+    const a = clock * TAU / 2.4, tilt = -0.36;
+    const rings = front => {
+      ctx.save();
+      ctx.rotate(tilt);
+      ctx.strokeStyle = logoRing;
+      for (const [size, width] of [[1.42, 2.6], [1.7, 1.3]]) {
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * size, r * size * 0.3, 0, front ? 0 : Math.PI, front ? Math.PI : TAU);
+        ctx.stroke();
+      }
+      if (Math.sin(a) > 0 === front) {
+        const x = Math.cos(a) * half, up = Math.sin(a) * half * 0.3;
+        drawGlow(x, up, 11, '#ffffff', 0.6);
+        ctx.fillStyle = '#fff';
+        circle(x, up, 3.6);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+    rings(false);
+    drawBody({ radius: r, hue: 16, tilt, pattern: 'stripes', spots: [] }, logoColor);
+    rings(true);
     ctx.restore();
-    const a = clock * TAU / 2.2;
-    ctx.globalAlpha = 0.3;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1;
-    circle(x, y + 4, r + 8);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = '#fff';
-    circle(x + Math.cos(a) * (r + 8), y + 4 + Math.sin(a) * (r + 8), 3.5);
-    ctx.fill();
-    text('rbit', left + r * 2 + gap, y, size, { weight: 300, align: 'left' });
+    text('rbit', left + half * 2 + gap, y, size, { weight: 300, align: 'left' });
   },
 };
