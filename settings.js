@@ -168,8 +168,8 @@ const SETTINGS = {
   dustSeconds: 0.5,
   dustParticles: 46,
   dustSpeed: 110,
-  arcGlow: { width: 11, strength: 0.4 },
-  planetLook: { saturation: 48, light: 40, glow: 0.13 },  // calmer than the arcs
+  arcGlow: { width: 17, strength: 0.5 },                                   // wide and soft
+  planetLook: { saturation: 72, light: 53, glow: 0.5, glowSize: 3 },       // glowSize: compared to the planet
 
   // ---------- MAIN MENU ----------
   menu: {

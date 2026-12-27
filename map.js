@@ -94,7 +94,13 @@ const MAP = {
     for (let i = 1; i < LEVELS.length; i++) {
       const a = nodeAt(i - 1), b = nodeAt(i), newest = i === journey.done && this.unlock < 1;
       this.drawLine(a, b, 'rgba(255,255,255,.13)', 1);
-      if (i <= journey.done) this.drawLine(a, b, 'rgba(255,255,255,.75)', newest ? Math.min(1, this.unlock * 1.4) : 1);
+      if (i > journey.done) continue;
+      const part = newest ? Math.min(1, this.unlock * 1.4) : 1, color = levelColor(LEVELS[i - 1]);
+      this.drawLine(a, b, color + '2b', part, 8);  // a soft glow around the line
+      this.drawLine(a, b, 'rgba(255,255,255,.8)', part);
+      // A spark runs along the line
+      const k = (clock * 0.22 + i * 0.37) % 1;
+      if (k < part) drawGlow(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, 13, '#ffffff', Math.sin(k * Math.PI));
     }
     LEVELS.forEach((level, i) => this.drawLevel(level, i, clock));
     drawPicker(this.picker, levelColor(LEVELS[this.picker.chosen]));
@@ -109,9 +115,9 @@ const MAP = {
     text('Journey', W / 2, 34, 24, { weight: 300 });
     drawMenuButton(() => showScreen(MENU));
   },
-  drawLine(a, b, color, part) {
+  drawLine(a, b, color, part, width = 1.5) {
     ctx.strokeStyle = color;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = width;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(a.x + (b.x - a.x) * part, a.y + (b.y - a.y) * part);
@@ -133,7 +139,7 @@ const MAP = {
     ctx.stroke();
     if (lit > 0) {
       ctx.globalAlpha = lit;
-      drawGlow(0, 0, r * 2.3 + (1 - lit) * 50, color, 0.5);
+      drawGlow(0, 0, r * 2.9 + (1 - lit) * 50, color, 0.65 + 0.08 * Math.sin(clock * 1.5 + i));
       drawBody(look, color);
     }
     ctx.restore();

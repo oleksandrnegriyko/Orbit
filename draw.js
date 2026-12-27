@@ -74,6 +74,16 @@ function drawGlow(x, y, r, color, alpha = 1) {
   ctx.globalAlpha = before;
 }
 
+// The glow color of a planet. Hues are rounded, so only a few ready-made glows are needed
+function glowColor(hue, light = 0.6) {
+  const h = Math.round(hue / 15) * 15 % 360, spread = 0.9 * Math.min(light, 1 - light);
+  const part = n => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (light - spread * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0');
+  };
+  return '#' + part(0) + part(8) + part(4);
+}
+
 // ---------- Buttons ----------
 // Each screen draws its buttons every frame, and taps are checked against that list.
 let buttons = [];
@@ -123,7 +133,7 @@ function drawStars(clock, camera) {
 
 function drawRing(p, front) {
   const { saturation } = SETTINGS.planetLook;
-  ctx.strokeStyle = `hsl(${p.hue + 35} ${saturation}% 58%)`;
+  ctx.strokeStyle = `hsl(${p.hue + 35} ${saturation}% 68%)`;
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.ellipse(0, 0, p.radius * 1.36, p.radius * 0.36, 0, front ? 0 : Math.PI, front ? Math.PI : TAU);
@@ -169,6 +179,12 @@ function drawBody(p, fill) {
   shade.addColorStop(1, 'rgba(0,0,0,.65)');
   ctx.fillStyle = shade;
   ctx.fillRect(-r, -r, r * 2, r * 2);
+  // A thin light edge on the bright side
+  ctx.strokeStyle = 'rgba(255,255,255,.5)';
+  ctx.lineWidth = Math.max(1.5, r * 0.1);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, Math.PI * 1.02, Math.PI * 1.55);
+  ctx.stroke();
   ctx.restore();
   if (p.pattern === 'ring') drawRing(p, true);
   ctx.restore();
@@ -197,7 +213,9 @@ function drawArc(p, alpha, clock, t, o) {
     const { width, strength } = SETTINGS.arcGlow;
     const glow = ctx.createRadialGradient(0, 0, p.capture - width, 0, 0, p.capture + width);
     glow.addColorStop(0, p.color + '00');
+    glow.addColorStop(0.3, p.color + '2e');
     glow.addColorStop(0.5, p.color);
+    glow.addColorStop(0.7, p.color + '2e');
     glow.addColorStop(1, p.color + '00');
     ctx.globalAlpha = visible * strength;
     ctx.strokeStyle = glow;
@@ -234,16 +252,12 @@ function drawArc(p, alpha, clock, t, o) {
 }
 
 function drawPlanet(p, alpha, clock, t, o) {
-  const { saturation, light, glow } = SETTINGS.planetLook;
+  const { saturation, light, glow, glowSize } = SETTINGS.planetLook;
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.translate(p.x, p.y);
-  const shine = ctx.createRadialGradient(0, 0, p.radius * 0.8, 0, 0, p.radius * 1.7);
-  shine.addColorStop(0, `hsla(${p.hue}, ${saturation}%, 60%, ${glow})`);
-  shine.addColorStop(1, `hsla(${p.hue}, ${saturation}%, 60%, 0)`);
-  ctx.fillStyle = shine;
-  circle(0, 0, p.radius * 1.7);
-  ctx.fill();
+  // The glow breathes a little
+  drawGlow(0, 0, p.radius * glowSize, glowColor(p.hue), glow * (1 + 0.12 * Math.sin(clock * 1.4 + p.hue)));
   drawBody(p, `hsl(${p.hue} ${saturation}% ${light}%)`);
   drawArc(p, alpha, clock, t, o);
   ctx.restore();
