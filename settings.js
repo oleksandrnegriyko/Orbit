@@ -60,9 +60,17 @@ const SETTINGS = {
       sharp: { turns: { easy: 1.3, hard: 1.15 } }, // a short tail
     },
     asteroids: {
-      enabled: true, color: '#FF4D5E', fill: '#6f7683',
-      size: { min: 9, max: 13 },
-      hitShare: 0.8,                         // the hit zone is a little smaller than the rock
+      enabled: true, color: '#A9B2C6', fill: '#4b5160', // the outline has the color of the planet
+      size: { min: 8, max: 15 },
+      hitShare: 0.82,                        // the hit zone is a little smaller than the rock
+      // Forms: width and height, corners, how uneven
+      forms: [
+        { name: 'round', wide: 1, tall: 1, corners: 11, rough: 0.07 },
+        { name: 'angular', wide: 1.05, tall: 0.92, corners: 7, rough: 0.17 },
+        { name: 'long', wide: 1.35, tall: 0.68, corners: 9, rough: 0.1 },
+        { name: 'shard', wide: 1.2, tall: 0.72, corners: 5, rough: 0.16 },
+        { name: 'double', wide: 1.35, tall: 0.82, corners: 14, rough: 0.05, waist: 0.3 },
+      ],
       loopSeconds: { easy: 6.5, hard: 4 },   // time for a rock to repeat its path
       ringCount: { easy: 1, hard: 3 },       // rocks circling the next planet
       beltOpening: { easy: 170, hard: 115 }, // width of the free space in a belt
