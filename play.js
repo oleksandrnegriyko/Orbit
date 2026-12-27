@@ -35,10 +35,12 @@ function newGame(level = null, first = 0) {
     trail: [], dust: [], pulse: null, popup: null, flash: -9,
     camera: 0, line: null, finish: null,
     near: 0, hole: null, fall: null, shake: 0, // black holes
+    news: null,          // "New in Atlas"
   };
   if (level) game.dice = seededDice(levelSeed(level, first));
   buildAhead(60);
   game.camera = cameraTarget();
+  meetNext();
 }
 
 const cameraTarget = () => game.current.y - H * SETTINGS.planetAt;
@@ -169,6 +171,7 @@ function capture(p) {
   g.pulse = { planet: p, t: g.time };
   // Planets that were skipped fade out too
   for (const q of g.planets) if (q.index < p.index && q.leftAt === null) q.leftAt = g.time;
+  meetNext();
   if (g.level) reachPlanet(p.index, old);
   else if (g.score > best && !anyTest()) { best = g.score; g.record = true; save(BEST_KEY, best); }
 }
@@ -189,17 +192,18 @@ function die(dust) {
   g.deadAt = g.time;
   if (g.level) failLevel();
   if (!dust) return;
-  g.dust = Array.from({ length: SETTINGS.dustParticles }, () => {
-    const a = random(0, TAU), far = Math.sqrt(Math.random());
-    const speed = random(0.15, 1) * SETTINGS.dustSpeed;
-    return {
-      x: g.ball.x + Math.cos(a) * far * SETTINGS.ballRadius,
-      y: g.ball.y + Math.sin(a) * far * SETTINGS.ballRadius,
-      vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
-      r: random(1.2, 3),
-    };
-  });
+  g.dust = makeDust(g.ball);
 }
+
+const makeDust = ball => Array.from({ length: SETTINGS.dustParticles }, () => {
+  const a = random(0, TAU), far = Math.sqrt(Math.random()) * SETTINGS.ballRadius;
+  const speed = random(0.15, 1) * SETTINGS.dustSpeed;
+  return {
+    x: ball.x + Math.cos(a) * far, y: ball.y + Math.sin(a) * far,
+    vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+    r: random(1.2, 3),
+  };
+});
 
 // The black hole spins the ball around and swallows it. The result appears after that
 function swallow(hole) {
@@ -210,8 +214,7 @@ function swallow(hole) {
 }
 
 // ---------- Drawing ----------
-function drawPulse() {
-  const { pulse, time } = game;
+function drawPulse(pulse, time) {
   if (!pulse) return;
   const k = (time - pulse.t) / 0.45, p = pulse.planet;
   if (k >= 1) return;
@@ -224,13 +227,13 @@ function drawPulse() {
 }
 
 // White dust: the specks fly apart, slow down and fade
-function drawDust() {
-  const k = (game.time - game.deadAt) / SETTINGS.dustSeconds;
-  if (!game.dust.length || k >= 1) return;
+function drawDust(dust, seconds) {
+  const k = seconds / SETTINGS.dustSeconds;
+  if (!dust.length || k >= 1) return;
   const moved = (1 - (1 - k) ** 2) * SETTINGS.dustSeconds;
   ctx.fillStyle = '#fff';
   ctx.globalAlpha = 1 - k;
-  for (const d of game.dust) {
+  for (const d of dust) {
     circle(d.x + d.vx * moved, d.y + d.vy * moved, d.r * (1 - k * 0.5));
     ctx.fill();
   }
@@ -287,7 +290,7 @@ function drawGame(clock) {
     const spaceAlpha = since === null ? born : clamp(1 - (g.time - since) / 0.3, 0, 1);
     if (spaceAlpha > 0) for (const m of p.spaceMechanics) m.drawSpace(p, spaceAlpha, g.time, clock);
   }
-  drawPulse();
+  drawPulse(g.pulse, g.time);
   drawHint();
   if (g.level) drawFinishLine(clock);
   drawTrail(g.trail, g.time, `hsl(${g.current.hue} 70% 78%)`);
@@ -304,7 +307,7 @@ function drawGame(clock) {
   drawGameText();
   ctx.save();
   ctx.translate(0, -g.camera);
-  drawDust(); // last, on top of the darkening
+  drawDust(g.dust, g.time - g.deadAt); // last, on top of the darkening
   ctx.restore();
 }
 
@@ -347,4 +350,15 @@ function drawGameText() {
     text(SETTINGS.test.onlyMechanic ? 'Test mode' : `Best: ${best}`, W / 2, 68, 13, { color: SOFT });
   }
   drawMenuButton(leaveGame);
+  drawNews();
+}
+
+// "New in Atlas" for a few seconds
+function drawNews() {
+  const { news, time } = game;
+  if (!news || time - news.t > 3.5) return;
+  const color = SETTINGS.menu.atlasColor, t = time - news.t;
+  ctx.globalAlpha = clamp(t * 3, 0, 1) * clamp((3.5 - t) * 2, 0, 1);
+  text(news.text, W / 2, 92, 15, { weight: 600, color });
+  ctx.globalAlpha = 1;
 }

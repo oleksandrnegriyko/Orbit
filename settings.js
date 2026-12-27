@@ -254,6 +254,7 @@ const SETTINGS = {
   menu: {
     journeyColor: '#3FA9FF',
     endlessColor: '#D04BFF',
+    atlasColor: '#1FD6C1',
     logoColor: '#FF9838',
     logoRing: '#FFD36B',
     orbitSeconds: 2.6,

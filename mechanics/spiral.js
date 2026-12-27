@@ -1,5 +1,7 @@
 // SPIRAL: the orbit slowly shrinks until the ball touches the planet.
 addMechanic('spiral', {
+  name: 'Spiral',
+  about: ['The orbit shrinks with every turn.', 'The shorter the tail, the less time.'],
   place: 'orbit',
   setup(p, hard, from, sharp) {
     p.spiralTurns = blend(sharp ? this.set.sharp.turns : this.set.turns, hard);

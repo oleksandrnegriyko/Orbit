@@ -1,5 +1,7 @@
 // REVERSE: the ball changes direction every couple of turns and blinks before it does.
 addMechanic('reverse', {
+  name: 'Reverse',
+  about: ['The ball blinks, then turns back.', 'Double arrows: it happens more often.'],
   place: 'orbit',
   setup(p, hard, from, sharp) {
     const { turns, sharp: strong } = this.set;

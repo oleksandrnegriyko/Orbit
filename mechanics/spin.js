@@ -1,5 +1,7 @@
 // SPINNING GAP: the hole travels around the planet at a constant speed.
 addMechanic('spin', {
+  name: 'Spinning gap',
+  about: ['The hole travels around the planet.', 'The arrow shows which way.'],
   place: 'arc',
   setup(p, hard) {
     const degree = TAU / 360;

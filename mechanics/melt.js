@@ -1,5 +1,7 @@
 // MELTING: after a catch the arc disappears along the circle, like a timer.
 addMechanic('melt', {
+  name: 'Melting',
+  about: ['The ring melts while you circle.', 'Leave before it is gone.'],
   place: 'orbit',
   setup(p, hard) {
     p.meltWanted = blend(this.set.seconds, hard);

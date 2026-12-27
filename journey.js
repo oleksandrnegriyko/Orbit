@@ -15,6 +15,24 @@ const journey = { done: 0, flawless: false, ...load(JOURNEY_KEY, {}) };
 const coreState = { wave: 0, clean: true, ...journey.core };
 let justUnlocked = false; // the map shows the new line and planet once
 
+// ---------- Atlas: which mechanics the player has already met in Journey ----------
+const ATLAS_KEY = 'orbit-atlas';
+const met = new Set(load(ATLAS_KEY, []));
+const levelMechanics = level => (level.planets || []).flatMap(name => name.replace('!', '').split('+'));
+const isKnown = id => id === 'normal' || SETTINGS.test.unlockAll || met.has(id)
+  || LEVELS.some((level, i) => i < journey.done && levelMechanics(level).includes(id));
+
+// Called when the next planet is in sight. A new mechanic opens its page in the Atlas
+function meetNext() {
+  const next = game.level && game.planets.find(p => p.index === game.current.index + 1);
+  if (!next) return;
+  const fresh = next.mechanics.filter(id => !isKnown(id));
+  if (!fresh.length) return;
+  fresh.forEach(id => met.add(id));
+  save(ATLAS_KEY, [...met]);
+  game.news = { text: `New in Atlas: ${fresh.map(id => MECHANICS[id].name).join(', ')}`, t: game.time };
+}
+
 const isOpen = i => SETTINGS.test.unlockAll || i <= journey.done;
 
 function saveJourney() {

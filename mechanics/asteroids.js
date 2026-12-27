@@ -1,5 +1,7 @@
 // ASTEROIDS: rocks that repeat their path between two planets. They only hit a flying ball.
 addMechanic('asteroids', {
+  name: 'Asteroids',
+  about: ['Rocks repeat the same path.', 'They are dangerous only in flight.'],
   place: 'space',
   shape(p) {
     p.room = 62;

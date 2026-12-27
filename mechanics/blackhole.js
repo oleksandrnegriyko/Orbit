@@ -1,5 +1,7 @@
 // BLACK HOLE: strongly bends the flight of the ball inside its circle of dust, and swallows it in the center.
 addMechanic('blackhole', {
+  name: 'Black hole',
+  about: ['The dust shows where the pull begins.', 'Go around: the center swallows the ball.'],
   place: 'space',
   shape(p) {
     p.farther = this.set.distance; // more space, so there is a way around

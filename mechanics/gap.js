@@ -1,5 +1,7 @@
 // GAP: a hole on the side facing the previous planet. The ball flies in through it.
 addMechanic('gap', {
+  name: 'Gap',
+  about: ['Fly in through the hole, and the far', 'side catches you. Or you hit the planet.'],
   place: 'arc',
   setup(p, hard, from) {
     const degree = TAU / 360;

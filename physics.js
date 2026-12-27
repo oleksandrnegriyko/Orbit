@@ -11,6 +11,7 @@ const blend = (range, hard) => range.easy + (range.hard - range.easy) * hard;
 
 // ---------- Mechanics ----------
 // Every file in the mechanics folder registers itself here. A mechanic can have:
+//   name, about   the title and two lines for the Atlas
 //   place   'arc': changes the arc the ball flies to
 //           'orbit': changes how the ball moves after a catch
 //           'space': something between the planets

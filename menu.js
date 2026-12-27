@@ -53,10 +53,10 @@ function drawPicker(picker, color) {
 }
 
 // Under the chosen planet
-function drawTapToPlay(picker, x, y, clock) {
+function drawTapToPlay(picker, x, y, clock, label) {
   if (picker.flown < 1) return;
   ctx.globalAlpha = 0.65 + 0.35 * Math.sin(clock * 3.2);
-  text('Tap to play', x, y, 16);
+  text(label, x, y, 15);
   ctx.globalAlpha = 1;
 }
 
@@ -137,8 +137,12 @@ function drawUfo(clock) {
 
 // ---------- The menu screen ----------
 const CHOICES = {
-  journey: { name: 'Journey', color: SETTINGS.menu.journeyColor, x: 0.31, y: 0.44, radius: 46, hue: 208, pattern: 'swirl', tilt: 0.3, spots: [] },
-  endless: { name: 'Endless', color: SETTINGS.menu.endlessColor, x: 0.69, y: 0.66, radius: 46, hue: 288, pattern: 'stripes', tilt: -0.5, spots: [] },
+  journey: { name: 'Journey', color: SETTINGS.menu.journeyColor, x: 0.29, y: 0.385, radius: 41, hue: 208, pattern: 'swirl', tilt: 0.3, spots: [] },
+  endless: { name: 'Endless', color: SETTINGS.menu.endlessColor, x: 0.71, y: 0.555, radius: 41, hue: 288, pattern: 'stripes', tilt: -0.5, spots: [] },
+  atlas: {
+    name: 'Atlas', color: SETTINGS.menu.atlasColor, x: 0.3, y: 0.755, radius: 35, hue: 172, pattern: 'craters', tilt: 0.2,
+    spots: [{ x: 0.3, y: -0.35, r: 0.2 }, { x: -0.38, y: 0.15, r: 0.26 }, { x: 0.3, y: 0.42, r: 0.16 }, { x: -0.1, y: -0.55, r: 0.1 }],
+  },
 };
 const choiceSpot = id => ({ x: CHOICES[id].x * W, y: CHOICES[id].y * H, r: CHOICES[id].radius + 17 });
 
@@ -153,8 +157,9 @@ const MENU = {
     updatePicker(this.picker, dt);
   },
   launch(id) {
-    save('orbit-mode', id);
+    if (id !== 'atlas') save('orbit-mode', id);
     if (id === 'journey') return showScreen(MAP);
+    if (id === 'atlas') return showScreen(ATLAS);
     newGame();
     showScreen(PLAY);
   },
@@ -163,7 +168,7 @@ const MENU = {
       const spot = choiceSpot(id);
       // The planet and the words under it
       const onPlanet = Math.hypot(x - spot.x, y - spot.y) < spot.r + 12;
-      const onWords = Math.abs(x - spot.x) < 75 && y > spot.y && y < spot.y + spot.r + 84;
+      const onWords = Math.abs(x - spot.x) < 75 && y > spot.y && y < spot.y + spot.r + 70;
       if (onPlanet || onWords) return pickPlanet(this.picker, id, () => this.launch(id));
     }
   },
@@ -175,7 +180,7 @@ const MENU = {
       const { x, y, r } = choiceSpot(id), chosen = id === this.picker.chosen;
       ctx.save();
       ctx.translate(x, y);
-      drawGlow(0, 0, c.radius * 2.5, c.color, chosen ? 0.75 : 0.4);
+      drawGlow(0, 0, c.radius * 2.8, c.color, chosen ? 0.9 : 0.5);
       drawBody(c, c.color);
       ctx.globalAlpha = chosen ? 0.35 : 0.14;
       ctx.strokeStyle = c.color;
@@ -183,10 +188,10 @@ const MENU = {
       circle(0, 0, r);
       ctx.stroke();
       ctx.restore();
-      const under = id === 'journey' ? `Level ${Math.min(journey.done + 1, LEVELS.length)}` : `Best ${best}`;
-      text(c.name, x, y + r + 24, 24, { weight: 600 });
-      text(under, x, y + r + 49, 16, { color: SOFT });
-      if (chosen) drawTapToPlay(this.picker, x, y + r + 74, clock);
+      const under = { journey: `Level ${Math.min(journey.done + 1, LEVELS.length)}`, endless: `Best ${best}`, atlas: atlasProgress() }[id];
+      text(c.name, x, y + r + 20, 22, { weight: 600 });
+      text(under, x, y + r + 42, 15, { color: SOFT });
+      if (chosen) drawTapToPlay(this.picker, x, y + r + 63, clock, id === 'atlas' ? 'Tap to open' : 'Tap to play');
     }
     drawPicker(this.picker, CHOICES[this.picker.chosen].color);
   },

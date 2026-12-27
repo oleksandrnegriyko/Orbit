@@ -1,5 +1,7 @@
 // ACCELERATING: every turn is faster, up to a limit.
 addMechanic('accelerate', {
+  name: 'Accelerating',
+  about: ['Every turn is faster, up to a limit.', 'Three arrows: twice as sharp.'],
   place: 'orbit',
   setup(p, hard, from, sharp) {
     p.boost = sharp ? this.set.sharp.perTurn : blend(this.set.perTurn, hard);

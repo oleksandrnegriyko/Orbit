@@ -106,6 +106,19 @@ function drawMenuButton(action) {
   buttons.push({ x: 0, y: 0, w: 58, h: 62, action });
 }
 
+// An arrow in the top left corner: one step back
+function drawBackButton(action) {
+  ctx.strokeStyle = 'rgba(255,255,255,.8)';
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(31, 23);
+  ctx.lineTo(21, 33);
+  ctx.lineTo(31, 43);
+  ctx.stroke();
+  buttons.push({ x: 0, y: 0, w: 64, h: 66, action });
+}
+
 // Runs the button under the tap. Returns false if there is none
 function tapButton(x, y) {
   const button = buttons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
