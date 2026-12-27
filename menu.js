@@ -61,14 +61,28 @@ function drawTapToPlay(picker, x, y, clock, label) {
 }
 
 // ---------- Quiet life in the background ----------
+// Small planets, some with a moon (its speed)
+const spots = [{ x: 0.3, y: -0.3, r: 0.22 }, { x: -0.4, y: 0.2, r: 0.28 }, { x: 0.25, y: 0.5, r: 0.18 }];
 const far = [
-  { x: 0.13, y: 0.33, r: 11, color: '#7a5cff', pattern: 'stripes' },
-  { x: 0.87, y: 0.29, r: 15, color: '#ff8a5c', pattern: 'ring' },
-  { x: 0.9, y: 0.86, r: 10, color: '#4bc8e3', pattern: 'craters' },
-  { x: 0.1, y: 0.76, r: 17, color: '#e35c9a', pattern: 'swirl' },
-].map((p, i) => ({ ...p, radius: p.r, hue: [255, 18, 190, 330][i], tilt: [0.4, -0.35, 0, 0.5][i],
-  spots: [{ x: 0.3, y: -0.3, r: 0.22 }, { x: -0.4, y: 0.2, r: 0.28 }, { x: 0.25, y: 0.5, r: 0.18 }] }));
-const sky = { fallingIn: random(1, 4), falling: null, ufoIn: random(SETTINGS.menu.ufoEvery.min, SETTINGS.menu.ufoEvery.max), ufo: null };
+  { x: 0.86, y: 0.285, radius: 12, hue: 262, color: '#b08cff', pattern: 'ring', tilt: -0.35, moon: 0 },
+  { x: 0.09, y: 0.565, radius: 9, hue: 326, color: '#ff5cae', pattern: 'swirl', tilt: 0.5, moon: 1.7 },
+  { x: 0.88, y: 0.83, radius: 14, hue: 192, color: '#45d4ff', pattern: 'stripes', tilt: 0.4, moon: -1.1 },
+  { x: 0.56, y: 0.93, radius: 7, hue: 350, color: '#ff7d8f', pattern: 'craters', tilt: 0, moon: 0 },
+  { x: 0.1, y: 0.25, radius: 6, hue: 50, color: '#ffd45c', pattern: 'plain', tilt: 0, moon: 2.3 },
+].map(p => ({ ...p, spots }));
+
+// Big events come one at a time with pauses, so the sky stays calm. seconds: how long each one lasts
+const EVENTS = {
+  ufo: { seconds: 8, draw: drawUfo },
+  comet: { seconds: 3.6, draw: drawComet },
+  satellite: { seconds: 9, draw: drawSatellite },
+  constellation: { seconds: 7, draw: drawConstellation },
+};
+const sky = { falling: null, fallingIn: random(1, 3), event: null, pause: random(1, 3), queue: [] };
+
+function startEvent(id) {
+  sky.event = { id, t: 0, seed: Math.random(), side: Math.random() < 0.5 ? -1 : 1, planet: far[Math.floor(Math.random() * 3)], scared: false };
+}
 
 function updateSky(dt) {
   const set = SETTINGS.menu;
@@ -78,16 +92,33 @@ function updateSky(dt) {
     sky.fallingIn = random(set.fallingStarEvery.min, set.fallingStarEvery.max);
   }
   if (sky.falling && (sky.falling.t += dt / 0.9) >= 1) sky.falling = null;
-  if (!sky.ufo) {
-    sky.ufoIn -= dt;
-    if (sky.ufoIn <= 0) sky.ufo = { t: 0, planet: far[Math.floor(Math.random() * far.length)], side: random(0, 1) < 0.5 ? -1 : 1 };
-  } else if ((sky.ufo.t += dt) > 8) {
-    sky.ufo = null;
-    sky.ufoIn = random(set.ufoEvery.min, set.ufoEvery.max);
+
+  const e = sky.event;
+  if (e) {
+    e.t += e.scared ? dt * 2.6 : dt;
+    if (e.t < EVENTS[e.id].seconds) return;
+    sky.event = null;
+    sky.pause = random(set.eventPause.min, set.eventPause.max);
+  } else if ((sky.pause -= dt) <= 0) {
+    // Every event comes once before any of them repeats
+    if (!sky.queue.length) sky.queue = Object.keys(EVENTS).sort(() => Math.random() - 0.5);
+    startEvent(sky.queue.pop());
   }
 }
 
+// A tap on a landed saucer scares it away
+function scareUfo(x, y) {
+  const e = sky.event;
+  if (!e || e.id !== 'ufo' || e.t < 2.4 || e.t > 5.6) return false;
+  if (Math.hypot(x - e.planet.x * W, y - e.planet.y * H + e.planet.radius) > 34) return false;
+  e.t = Math.max(e.t, 5.15);
+  return e.scared = true;
+}
+
 function drawSky(clock) {
+  // Faint colored clouds
+  drawGlow(W * 0.85 + Math.sin(clock * 0.05) * 30, H * 0.3, 300, '#3b2a8c', 0.28);
+  drawGlow(W * 0.1, H * 0.8 + Math.cos(clock * 0.06) * 30, 300, '#0c5a66', 0.28);
   drawStars(clock, 0);
   if (sky.falling) {
     const { x, y, t } = sky.falling, head = { x: x - t * 210, y: y + t * 130 };
@@ -101,24 +132,98 @@ function drawSky(clock) {
     ctx.moveTo(head.x, head.y);
     ctx.lineTo(head.x + 62, head.y - 38);
     ctx.stroke();
+    ctx.globalAlpha = 1;
   }
-  for (const p of far) {
-    ctx.save();
-    ctx.globalAlpha = 0.4;
-    ctx.translate(p.x * W, p.y * H);
-    drawGlow(0, 0, p.r * 2.4, p.color, 0.5);
-    drawBody(p, `hsl(${p.hue} 50% 45%)`);
-    ctx.restore();
-  }
-  if (sky.ufo) drawUfo(clock);
+  const e = sky.event, behind = e && e.id === 'constellation';
+  if (behind) drawConstellation(e, clock);
+  for (const p of far) drawFarPlanet(p, clock);
+  if (e && !behind) EVENTS[e.id].draw(e, clock);
+  ctx.globalAlpha = 1;
+}
+
+function drawFarPlanet(p, clock) {
+  const r = p.radius, a = clock * p.moon * 0.6, x = Math.cos(a) * r * 2.1, y = Math.sin(a) * r * 0.7;
+  const moon = front => {
+    if (!p.moon || y >= 0 !== front) return;
+    drawGlow(x, y, 5, '#ffffff', 0.5);
+    ctx.fillStyle = '#e8ecf6';
+    circle(x, y, 1.7);
+    ctx.fill();
+  };
+  ctx.save();
+  ctx.globalAlpha = 0.8;
+  ctx.translate(p.x * W, p.y * H);
+  drawGlow(0, 0, r * 3.4, p.color, 0.75);
+  moon(false);
+  drawBody(p, p.color);
+  moon(true);
+  ctx.restore();
+}
+
+function drawComet({ t, seed }) {
+  const k = t / EVENTS.comet.seconds, x = W + 120 - k * (W + 330), y = H * (0.2 + seed * 0.35) + k * 150;
+  const tail = ctx.createLinearGradient(x, y, x + 150, y - 40);
+  tail.addColorStop(0, 'rgba(150,215,255,.75)');
+  tail.addColorStop(1, 'rgba(150,215,255,0)');
+  ctx.globalAlpha = 0.8;
+  ctx.fillStyle = tail;
+  ctx.beginPath();
+  ctx.moveTo(x - 1, y + 3);
+  ctx.quadraticCurveTo(x + 80, y - 14, x + 152, y - 52);
+  ctx.quadraticCurveTo(x + 76, y - 32, x - 2, y - 3);
+  ctx.fill();
+  drawGlow(x, y, 20, '#9fdcff', 0.9);
+  ctx.fillStyle = '#fff';
+  circle(x, y, 2.8);
+  ctx.fill();
+}
+
+function drawSatellite({ t, seed }, clock) {
+  const k = t / EVENTS.satellite.seconds, x = -30 + k * (W + 60), y = H * (0.68 - seed * 0.2) - Math.sin(k * Math.PI) * 60;
+  ctx.save();
+  ctx.globalAlpha = 0.85;
+  ctx.translate(x, y);
+  if (Math.floor(clock * 1.6) % 2) drawGlow(0, 0, 16, '#8fd3ff'); // a blinking light
+  ctx.rotate(-0.35 + k * 0.7);
+  ctx.fillStyle = '#5d86c9';
+  ctx.fillRect(-12, -2.5, 8, 5);
+  ctx.fillRect(4, -2.5, 8, 5);
+  ctx.fillStyle = '#e4e9f3';
+  ctx.fillRect(-4, -0.5, 8, 1);
+  ctx.fillRect(-3, -3.5, 6, 7);
+  ctx.restore();
+}
+
+// Stars light up one by one, joined by a line, and fade
+function drawConstellation({ t }) {
+  const points = [[0.47, 0.27], [0.58, 0.235], [0.68, 0.29], [0.8, 0.37], [0.92, 0.415], [0.62, 0.38]];
+  const links = [[0, 1], [1, 2], [2, 3], [3, 4], [2, 5]];
+  const fade = clamp((EVENTS.constellation.seconds - t) / 1.5, 0, 1), lit = i => clamp(t / 0.6 - i, 0, 1);
+  ctx.strokeStyle = 'rgba(190,210,255,.6)';
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = fade * 0.8;
+  links.forEach(([from, to], i) => {
+    const [ax, ay] = points[from], [bx, by] = points[to];
+    if (!lit(i)) return;
+    ctx.beginPath();
+    ctx.moveTo(ax * W, ay * H);
+    ctx.lineTo((ax + (bx - ax) * lit(i)) * W, (ay + (by - ay) * lit(i)) * H);
+    ctx.stroke();
+  });
+  ctx.fillStyle = '#fff';
+  points.forEach(([x, y], i) => {
+    ctx.globalAlpha = lit(i - 1) * fade;
+    drawGlow(x * W, y * H, 9, '#cfe0ff');
+    circle(x * W, y * H, 1.7);
+    ctx.fill();
+  });
   ctx.globalAlpha = 1;
 }
 
 // A flying saucer lands on a distant planet, glows green for a while and leaves
-function drawUfo(clock) {
-  const { t, planet, side } = sky.ufo;
+function drawUfo({ t, planet, side, scared }, clock) {
   const ease = k => k * k * (3 - 2 * k);
-  const home = { x: planet.x * W, y: planet.y * H - planet.r - 5 };
+  const home = { x: planet.x * W, y: planet.y * H - planet.radius - 5 };
   const away = 1 - ease(clamp(t / 2.8, 0, 1)) + ease(clamp((t - 5.2) / 2.8, 0, 1)); // 1: off screen, 0: landed
   const x = home.x + side * away * (W + 60), y = home.y - away * 130 + Math.sin(clock * 5) * 2 * Math.min(1, away * 9);
   const landed = clamp((t - 2.6) * 2, 0, 1) * clamp((5.4 - t) * 2, 0, 1);
@@ -133,6 +238,7 @@ function drawUfo(clock) {
   ctx.beginPath();
   ctx.ellipse(x, y, 10, 3.2, 0, 0, TAU);
   ctx.fill();
+  if (scared && t < 6.4) text('!', x, y - 20, 18, { weight: 800, color: '#4BFF7A' });
 }
 
 // ---------- The menu screen ----------
@@ -164,6 +270,7 @@ const MENU = {
     showScreen(PLAY);
   },
   down(x, y) {
+    if (scareUfo(x, y)) return;
     for (const id of Object.keys(CHOICES)) {
       const spot = choiceSpot(id);
       // The planet and the words under it

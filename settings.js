@@ -260,8 +260,8 @@ const SETTINGS = {
     orbitSeconds: 2.6,
     flightSeconds: 0.5,         // the ball flies to the other planet
     tapGuardSeconds: 0.35,      // ignore taps this long after landing, so a double tap never starts a game
-    ufoEvery: { min: 20, max: 30 },
-    fallingStarEvery: { min: 3, max: 8 },
+    fallingStarEvery: { min: 1.5, max: 4 },
+    eventPause: { min: 3, max: 6 }, // between the saucer, the comet, the satellite and the constellation
   },
   map: {
     spacing: 128,               // distance between levels, bottom to top
