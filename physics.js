@@ -110,10 +110,26 @@ function fly(b, t, from, planets, height, path) {
 
 // ---------- Fairness ----------
 
+// All the flights that can start from planet p during two parts of the wait (or until the time is over).
+// They do not depend on the next planet, so they are remembered while the game looks for it.
+function orbitSamples(p, dir, entry, turned, length, timed) {
+  const state = `${p.period} ${p.sharp}`, key = `${dir} ${entry} ${turned} ${length}`;
+  if (!p.samples || p.samples.state !== state) p.samples = { state };
+  if (p.samples[key]) return p.samples[key];
+  const o = startOrbit(p, entry, p.capture, dir), parts = [[], []];
+  o.turned = turned;
+  for (let i = 1; !o.ended && (timed || o.turned < turned + 2 * length) && i < 2400; i++) {
+    stepOrbit(o, p, STEP);
+    if (i % 2) parts[timed || o.turned < turned + length ? 0 : 1].push({ ...startFlight(o, p), t: i * STEP });
+  }
+  return p.samples[key] = parts;
+}
+
 // How comfortable a jump is, up to 1. 1 means the right moment to tap lasts at least needMs
 // and comes often enough, whichever way the ball spins and whenever it arrives.
 // This is a generator: it pauses (yield) now and then so the game never freezes.
 function* jumpComfort(from, to, needMs, others = []) {
+  for (const id of to.mechanics) needMs *= MECHANICS[id].set.windowShare || 1; // some mechanics need more time to aim
   const planets = [to, ...others];
   const has = id => from.mechanics.includes(id);
   const timed = has('melt') || has('spiral');
@@ -129,47 +145,60 @@ function* jumpComfort(from, to, needMs, others = []) {
   const hopeless = from.period / SETTINGS.fairness.slowestOrbit;
   const often = moving ? SETTINGS.mechanics.asteroids.freeEveryTurns : has('reverse') ? 2 : 1.25;
 
-  // Runs one arrival and returns the shortest "best moment" among equal parts of the wait
-  const run = function* (dir, entry, moment, turned, share = 1) {
-    const enough = Math.ceil(needMs * share / (STEP * 2000));
-    const o = startOrbit(from, entry, from.capture, dir);
-    o.turned = turned;
-    const end = turned + often * TAU * (moving ? 2 : 1);
-    let t = moment, count = 0, best = 0, worst = Infinity, part = turned + often * TAU;
-    for (let i = 0; !o.ended && (timed || o.turned < end) && i < 2400; i++) {
-      stepOrbit(o, from, STEP);
-      t += STEP;
-      if (i % 2 === 0) {
-        // Once a long enough moment is found, there is no need to look for a better one
-        if (best < enough) {
-          count = leadsToCatch(o, t) ? count + 1 : 0;
-          if (count > best) best = count;
-        } else if (timed) return 1;
-      }
-      if (i % 16 === 15) yield;
-      if (!timed && o.turned >= part) {
-        worst = Math.min(worst, best);
-        best = 0;
-        count = 0;
-        if (worst / enough < hopeless) break;
-        part += often * TAU;
-      }
-    }
-    return Math.min(1, Math.min(worst, timed ? best : Infinity) / enough);
-  };
-
-  const leadsToCatch = (o, t) => {
-    const b = startFlight(o, from);
+  // Whether a tap at this moment leads to a catch. sample: the start of a flight and its time in orbit
+  const leadsToCatch = (sample, moment) => {
+    const b = { x: sample.x, y: sample.y, vx: sample.vx, vy: sample.vy, inside: null }, speed = SETTINGS.flightSpeed;
     // Skip flights that clearly go elsewhere: this makes the check many times faster
-    const speed = SETTINGS.flightSpeed;
     const near = planets.some(p => {
       const dx = p.x - b.x, dy = p.y - b.y;
       const along = (dx * b.vx + dy * b.vy) / speed, miss = Math.abs(dx * b.vy - dy * b.vx) / speed;
       return along > 0 && miss < p.capture + (curved ? 230 : 0);
     });
     if (!near) return false;
-    const result = fly(b, t, from, planets, SETTINGS.fairness.screenHeight);
+    // The way to the first obstacle is a straight line, so jump right there
+    let free = Infinity;
+    for (const p of planets) {
+      free = Math.min(free, Math.hypot(p.x - b.x, p.y - b.y) - p.capture);
+      if (p.hole) free = Math.min(free, Math.hypot(p.hole.x - b.x, p.hole.y - b.y) - p.hole.pull);
+      if (p.rocks) free = Math.min(free, Math.max(b.y - p.rocksBottom, p.rocksTop - b.y));
+    }
+    const skip = Math.max(0, Math.floor(free / (speed * STEP)) - 1);
+    b.x += b.vx * STEP * skip;
+    b.y += b.vy * STEP * skip;
+    if (b.x < 0 || b.x > WORLD_WIDTH) return false;
+    const result = fly(b, moment + sample.t + STEP * skip, from, planets, SETTINGS.fairness.screenHeight);
     return Boolean(result && result.caught);
+  };
+
+  // The longest row of good moments, up to enough. Looks at every stride-th moment first,
+  // and only around a good one checks its neighbors
+  const longestRow = function* (samples, enough, moment) {
+    const stride = Math.max(1, Math.floor(enough * hopeless));
+    let best = 0, checked = -1, looks = 0;
+    for (let i = Math.min(stride, samples.length) - 1; i < samples.length; i += stride) {
+      if (++looks % 4 === 0) yield;
+      if (!leadsToCatch(samples[i], moment)) { checked = i; continue; }
+      let first = i, last = i;
+      while (first - 1 > checked && last - first + 1 < enough && leadsToCatch(samples[first - 1], moment)) first--;
+      while (last + 1 < samples.length && last - first + 1 < enough && leadsToCatch(samples[last + 1], moment)) last++;
+      best = Math.max(best, last - first + 1);
+      if (best >= enough) break;
+      checked = last + 1;
+      i = last + 1;
+      yield;
+    }
+    return best;
+  };
+
+  // Runs one arrival and returns the shortest "best moment" among equal parts of the wait
+  const run = function* (dir, entry, moment, turned, share = 1) {
+    const enough = Math.ceil(needMs * share / (STEP * 2000)), parts = moving && !timed ? 2 : 1;
+    let worst = 1;
+    for (let part = 0; part < parts && worst >= hopeless; part++) {
+      const samples = orbitSamples(from, dir, entry, turned, often * TAU, timed)[part];
+      worst = Math.min(worst, (yield* longestRow(samples, enough, moment)) / enough);
+    }
+    return worst;
   };
 
   let comfort = 1;

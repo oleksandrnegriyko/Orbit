@@ -58,9 +58,9 @@ class Demo {
   isGoodMoment() {
     const o = this.orbit, p = this.current, turns = o.turned / TAU;
     const wait = p.index === 0 ? 0.35
-      : { melt: 1.1, accelerate: 3.6, reverse: this.sharp ? 2 : 2.6, spiral: p.spiralTurns * 0.45 }[this.id] ?? 0.5;
+      : { melt: 1.1, accelerate: 3.6, reverse: this.sharp ? 2 : 2.6, spiral: p.spiralTurns * (this.sharp ? 0.25 : 0.45) }[this.id] ?? 0.5;
     if (turns < wait) return false;
-    const path = [], r = fly(startFlight(o, p), this.time, p, this.ahead(), 760, path);
+    const path = [], r = fly(startFlight(o, p), this.time + STEP, p, this.ahead(), 760, path);
     if (this.goal === 'hole' && this.hole && p.index === 0) return Boolean(r && r.by === 'blackhole');
     if (!r || !r.caught) return false;
     // Prefer a beautiful flight close to the hole

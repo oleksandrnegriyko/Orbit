@@ -37,17 +37,19 @@ const SETTINGS = {
       enabled: true, danger: 4, color: '#A97BFF',
       degrees: { easy: 35, hard: 100 },      // size of the hole
       shiftMax: 40,                          // the hole is shifted left or right by up to this many degrees
+      windowShare: 1.2,                      // the right moment to tap lasts longer than usual
     },
     accelerate: {
       enabled: true, danger: 2, color: '#B6F23C',
       perTurn: { easy: 1.15, hard: 1.35 },   // how many times faster after each turn
       limit: { easy: 1.5, hard: 1.9 },       // top speed compared to the start
-      sharp: { perTurn: 1.7, limit: 2.4 },   // three arrows instead of two
+      sharp: { perTurn: 1.8, limit: 2.4 },   // three arrows instead of two
     },
     reverse: {
       enabled: true, danger: 3, color: '#2EE6A6',
       turns: { easy: 2, hard: 1 },           // turns between direction changes
-      sharp: { turns: { easy: 0.8, hard: 0.65 }, back: 0.75 }, // double arrows. Every second leg is shorter (back)
+      // Double arrows. The first turn back comes early, and every second leg is shorter
+      sharp: { turns: { easy: 0.8, hard: 0.6 }, first: 0.5, back: 0.75 },
       warnSeconds: 0.5,                      // blinks this long before the change
     },
     spin: {
@@ -85,12 +87,12 @@ const SETTINGS = {
       coreShare: 0.145,                      // the black center, compared to the circle
       horizonShare: 0.245,                   // closer than this the ball is swallowed
       aside: { min: 8, max: 50 },            // how far from the straight way it stands
+      windowShare: 1.35,                     // the right moment to tap must last longer than usual
       swallowSeconds: 0.75,
       dust: 180,                             // specks of dust
     },
   },
-  // Mechanics with a sharp version: at most one sharp thing per jump.
-  // These never appear together
+  // These never appear together. (Of the sharp versions there is at most one per jump)
   neverTogether: [
     ['melt', 'spiral'], ['accelerate', 'reverse'], ['blackhole', 'asteroids'], ['gap', 'spin'],
   ],
@@ -114,6 +116,7 @@ const SETTINGS = {
       { until: 12, hard: 0.5, orbitSeconds: 2.0, distance: { min: 205, max: 265 }, tapWindowMs: 130 },
       { until: 20, hard: 0.75, orbitSeconds: 1.9, distance: { min: 210, max: 295 }, tapWindowMs: 110 },
     ],
+    bothHard: 0.6,     // two mechanics at once are softer than one
     // The planets of each level in order. a+b: both at once, a!: the sharp version
     levels: [
       {
@@ -169,7 +172,7 @@ const SETTINGS = {
         name: 'Asteroid Belt', mechanic: 'asteroids',
         planets: [
           'asteroids', 'asteroids', 'asteroids', 'spin', 'reverse', 'asteroids', 'accelerate', 'asteroids', 'spin', 'reverse',
-          'narrow+asteroids', 'asteroids', 'accelerate!', 'gap+asteroids', 'spin', 'narrow+asteroids', 'reverse!', 'asteroids', 'accelerate', 'gap+asteroids',
+          'narrow+asteroids', 'asteroids', 'accelerate!', 'spin', 'gap+asteroids', 'reverse!', 'accelerate', 'narrow+asteroids', 'asteroids', 'gap+asteroids',
         ],
       },
       {
@@ -223,6 +226,8 @@ const SETTINGS = {
   // If a random jump is too hard, the game tries another one or slows the spin down.
   fairness: {
     attempts: 12,          // random versions to try before making the jump simpler
+    levelRounds: 6,        // Journey tries this many times more, so levels keep their planets
+    leastWindowMs: 95,     // and never goes below this
     slowestOrbit: 3.2,     // the spin is never slowed below this many seconds per turn
     fastShare: 0.6,        // at top speed an accelerating arc may leave this share of the window
     screenHeight: 667,     // the shortest screen the jumps must fit on
@@ -239,7 +244,7 @@ const SETTINGS = {
   landingSpeed: 9,         // how sharply the ball settles into orbit
 
   // ---------- SCREEN AND ANIMATION ----------
-  planetsAhead: 4,         // how many planets to create in advance
+  planetsAhead: 6,         // how many planets to create in advance
   planetAt: 0.8,           // where the current planet sits on the screen (0 = top, 1 = bottom)
   cameraSpeed: 5,
   trailSeconds: 0.45,

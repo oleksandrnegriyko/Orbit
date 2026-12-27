@@ -38,7 +38,7 @@ function newGame(level = null, first = 0) {
     news: null,          // "New in Atlas"
   };
   if (level) game.dice = seededDice(levelSeed(level, first));
-  buildAhead(60);
+  buildAhead(120);
   game.camera = cameraTarget();
   meetNext();
 }
@@ -113,7 +113,9 @@ function updateGame(dt) {
   g.planets = g.planets.filter(p => p === g.current || p.leftAt === null || g.time - p.leftAt < SETTINGS.fadeSeconds);
   if (g.mode === 'finish') updateFinish(dt);
   updateHoles(dt);
-  buildAhead(5);
+  // The fewer planets are ready, the more time each frame gives to building them
+  const reserve = g.planets[g.planets.length - 1].index - g.current.index;
+  buildAhead(Math.max(6, 27 - 7 * reserve));
 }
 
 // The ball disturbs the black hole it flies past, and the picture trembles
@@ -210,7 +212,7 @@ function swallow(hole) {
   const g = game;
   die(false);
   g.fall = startFall(g.ball, hole);
-  g.deadAt = g.time + SETTINGS.mechanics.blackhole.swallowSeconds;
+  g.deadAt = g.time + SETTINGS.mechanics.blackhole.swallowSeconds + 0.35; // a moment for the flash
 }
 
 // ---------- Drawing ----------
@@ -258,7 +260,7 @@ function drawHint() {
   const g = game, { level } = g;
   if (!level || !level.hintJumps || g.mode !== 'orbit' || g.current.index >= level.hintJumps) return;
   const path = [];
-  const end = fly(startFlight(g.orbit, g.current), g.time, g.current, g.planets.filter(isAhead), H, path);
+  const end = fly(startFlight(g.orbit, g.current), g.time + STEP, g.current, g.planets.filter(isAhead), H, path);
   ctx.fillStyle = end && end.crashed ? '#ff8a94' : '#fff'; // red: this way leads into the hole
   path.forEach((point, i) => {
     ctx.globalAlpha = 0.6 * (1 - i / path.length * 0.6);
@@ -336,12 +338,12 @@ function drawGameText() {
     return;
   }
   // Slightly darken the top of the screen so distant planets don't hide the score
-  const shade = ctx.createLinearGradient(0, 0, 0, 90);
-  shade.addColorStop(0, 'rgba(0,0,0,.8)');
-  shade.addColorStop(0.7, 'rgba(0,0,0,.55)');
+  const shade = ctx.createLinearGradient(0, 0, 0, 96);
+  shade.addColorStop(0, 'rgba(0,0,0,.9)');
+  shade.addColorStop(0.7, 'rgba(0,0,0,.72)');
   shade.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = shade;
-  ctx.fillRect(0, 0, W, 90);
+  ctx.fillRect(0, 0, W, 96);
   if (level) {
     text(`Level ${levelNumber(level)}`, W / 2, 26, 15, { color: SOFT });
     text(levelProgress(), W / 2, 54, 32, { weight: 300 });
@@ -359,6 +361,12 @@ function drawNews() {
   if (!news || time - news.t > 3.5) return;
   const color = SETTINGS.menu.atlasColor, t = time - news.t;
   ctx.globalAlpha = clamp(t * 3, 0, 1) * clamp((3.5 - t) * 2, 0, 1);
-  text(news.text, W / 2, 92, 15, { weight: 600, color });
+  ctx.font = `600 15px ${FONT}`;
+  const width = ctx.measureText(news.text).width + 30;
+  ctx.fillStyle = 'rgba(0,0,0,.75)';
+  ctx.beginPath();
+  ctx.roundRect(W / 2 - width / 2, 84, width, 30, 15);
+  ctx.fill();
+  text(news.text, W / 2, 100, 15, { weight: 600, color });
   ctx.globalAlpha = 1;
 }

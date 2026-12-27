@@ -101,8 +101,14 @@ function* nextPlanet(before, from, plan) {
       comfort = yield* jumpComfort(from, best, plan.tapWindowMs);
     }
     if (best && comfort >= 1) {
+      if (before) before.samples = null; // not needed any more
       from.nextWindowMs = plan.tapWindowMs;
       return best;
+    }
+    // Levels keep what was planned as long as possible: other random versions, a bit less time to tap
+    if (plan.keep && round < rules.levelRounds) {
+      plan.tapWindowMs = Math.max(rules.leastWindowMs, plan.tapWindowMs * 0.85);
+      continue;
     }
     // Still too hard: make this jump simpler and try again
     const extra = plan.mechanics.findLastIndex(m => MECHANICS[m.id].place !== 'orbit');
@@ -163,10 +169,10 @@ function weighted(weights) {
 function journeyPlan(level, index) {
   if (level.waves) return wavePlan(level, index);
   const part = SETTINGS.journey.parts.find(p => index <= p.until) || SETTINGS.journey.parts.at(-1);
-  const mechanics = level.planets[index - 1].split('+')
-    .map(name => ({ id: name.replace('!', ''), hard: part.hard, sharp: name.endsWith('!') }))
+  const names = level.planets[index - 1].split('+'), hard = part.hard * (names.length > 1 ? SETTINGS.journey.bothHard : 1);
+  const mechanics = names.map(name => ({ id: name.replace('!', ''), hard, sharp: name.endsWith('!') }))
     .filter(m => isEnabled(m.id)); // 'normal' is not a mechanic, so it gives a plain arc
-  return { ...part, mechanics };
+  return { ...part, mechanics, keep: true };
 }
 
 function wavePlan(level, index) {
@@ -179,5 +185,5 @@ function wavePlan(level, index) {
     if (!options.length) break;
     ids.push(pick(options));
   }
-  return { ...level, mechanics: withStrength(ids, () => wave.hard, level.sharpChance || 0) };
+  return { ...level, mechanics: withStrength(ids, () => wave.hard, level.sharpChance), keep: true };
 }

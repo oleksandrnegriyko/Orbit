@@ -9,9 +9,10 @@ addMechanic('reverse', {
     // The way back is shorter in the sharp version. So the ball slowly moves around the planet
     // and never swings forever over the side with no good moment to jump
     p.reverseBack = sharp ? strong.back : 1;
+    p.reverseFirst = sharp ? strong.first : 1;
   },
   orbit(o, p, dt) {
-    const leg = p.reverseTurns * (o.legs % 2 ? p.reverseBack : 1);
+    const leg = p.reverseTurns * (o.legs === 0 ? p.reverseFirst : o.legs % 2 ? p.reverseBack : 1);
     o.leg += dt / p.period; // turns made in this direction
     if (o.leg >= leg) {
       o.leg = 0;
