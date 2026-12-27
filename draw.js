@@ -203,12 +203,6 @@ function drawBody(p, fill) {
   shade.addColorStop(1, 'rgba(0,0,0,.65)');
   ctx.fillStyle = shade;
   ctx.fillRect(-r, -r, r * 2, r * 2);
-  // A thin light edge on the bright side
-  ctx.strokeStyle = 'rgba(255,255,255,.5)';
-  ctx.lineWidth = Math.max(1.5, r * 0.1);
-  ctx.beginPath();
-  ctx.arc(0, 0, r, Math.PI * 1.02, Math.PI * 1.55);
-  ctx.stroke();
   ctx.restore();
   if (p.pattern === 'ring') drawRing(p, true);
   ctx.restore();
