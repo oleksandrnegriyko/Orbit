@@ -2,11 +2,10 @@
 
 const LEVELS = SETTINGS.journey.levels;
 const levelNumber = level => LEVELS.indexOf(level) + 1;
-const levelPlanets = level => level.waves ? level.waves.length * level.wavePlanets : SETTINGS.journey.planets;
+const levelPlanets = level => level.waves ? level.waves.length * level.wavePlanets : level.planets.length;
 const levelSeed = (level, first) => levelNumber(level) * 100 + first;
 const levelColor = level => level.color
-  || (level.mechanic && level.mechanic !== 'blackhole' && level.mechanic !== 'asteroids'
-    ? SETTINGS.mechanics[level.mechanic].color : level.mechanic === 'asteroids' ? '#9aa2b1' : SETTINGS.normalColor);
+  || (level.mechanic && level.mechanic !== 'blackhole' ? SETTINGS.mechanics[level.mechanic].color : SETTINGS.normalColor);
 
 // ---------- Progress (stored in the browser) ----------
 const JOURNEY_KEY = 'orbit-journey';

@@ -163,10 +163,10 @@ function weighted(weights) {
 function journeyPlan(level, index) {
   if (level.waves) return wavePlan(level, index);
   const part = SETTINGS.journey.parts.find(p => index <= p.until) || SETTINGS.journey.parts.at(-1);
-  const ids = level.mechanic ? [level.mechanic] : [];
-  const friends = known(level.familiar).filter(id => canJoin(id, ids));
-  if (part.familiar && friends.length) ids.push(friends[index % friends.length]);
-  return { ...part, mechanics: withStrength(known(ids), () => part.hard, 0) };
+  const mechanics = level.planets[index - 1].split('+')
+    .map(name => ({ id: name.replace('!', ''), hard: part.hard, sharp: name.endsWith('!') }))
+    .filter(m => isEnabled(m.id)); // 'normal' is not a mechanic, so it gives a plain arc
+  return { ...part, mechanics };
 }
 
 function wavePlan(level, index) {

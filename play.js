@@ -291,7 +291,7 @@ function drawGame(clock) {
   drawHint();
   if (g.level) drawFinishLine(clock);
   drawTrail(g.trail, g.time, `hsl(${g.current.hue} 70% 78%)`);
-  if (g.mode === 'orbit' || g.mode === 'fly' || (g.fall && g.fall.k < 1)) drawBall(g.ball.x, g.ball.y, g.near, g.hole, g.fall);
+  if (g.mode === 'orbit' || g.mode === 'fly' || (g.fall && g.fall.k < 1)) drawBall(g.ball.x, g.ball.y, g.near, g.fall ? g.fall.hole : g.hole, g.fall);
   drawPopup();
   ctx.restore();
 

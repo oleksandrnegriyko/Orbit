@@ -106,24 +106,84 @@ const SETTINGS = {
 
   // ---------- JOURNEY ----------
   journey: {
-    planets: 10,                             // planets in levels 1 to 10
     // Three parts of a level: up to which planet, how hard (0 to 1), and how fast
     parts: [
-      { until: 3, hard: 0, familiar: false, orbitSeconds: 2.3, distance: { min: 205, max: 230 }, tapWindowMs: 170 },
-      { until: 7, hard: 0.45, familiar: false, orbitSeconds: 2.0, distance: { min: 205, max: 265 }, tapWindowMs: 130 },
-      { until: 10, hard: 0.6, familiar: true, orbitSeconds: 1.85, distance: { min: 215, max: 295 }, tapWindowMs: 110 },
+      { until: 4, hard: 0, orbitSeconds: 2.3, distance: { min: 205, max: 230 }, tapWindowMs: 170 },
+      { until: 12, hard: 0.5, orbitSeconds: 2.0, distance: { min: 205, max: 265 }, tapWindowMs: 130 },
+      { until: 20, hard: 0.75, orbitSeconds: 1.9, distance: { min: 210, max: 295 }, tapWindowMs: 110 },
     ],
+    // The planets of each level in order. a+b: both at once, a!: the sharp version
     levels: [
-      { name: 'First Orbit', mechanic: '', familiar: [] },
-      { name: 'Precision', mechanic: 'narrow', familiar: [] },
-      { name: 'Meltdown', mechanic: 'melt', familiar: ['narrow'] },
-      { name: 'Broken Rings', mechanic: 'gap', familiar: ['narrow', 'melt'] },
-      { name: 'Overdrive', mechanic: 'accelerate', familiar: ['narrow', 'gap'] },
-      { name: 'Reverse', mechanic: 'reverse', familiar: ['narrow', 'gap', 'melt'] },
-      { name: 'Spin', mechanic: 'spin', familiar: ['accelerate', 'reverse', 'melt'] },
-      { name: 'Asteroid Belt', mechanic: 'asteroids', familiar: ['narrow', 'gap', 'accelerate'] },
-      { name: 'Spiral', mechanic: 'spiral', familiar: ['narrow', 'gap', 'asteroids'] },
-      { name: 'Event Horizon', mechanic: 'blackhole', familiar: ['narrow', 'reverse', 'melt'], hintJumps: 3 },
+      {
+        name: 'First Orbit', mechanic: '',
+        planets: [
+          'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal',
+          'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal',
+        ],
+      },
+      {
+        name: 'Precision', mechanic: 'narrow',
+        planets: [
+          'narrow', 'narrow', 'narrow', 'normal', 'narrow', 'narrow', 'normal', 'narrow', 'narrow', 'normal',
+          'narrow', 'normal', 'narrow', 'normal', 'narrow', 'narrow', 'normal', 'narrow', 'narrow', 'normal',
+        ],
+      },
+      {
+        name: 'Meltdown', mechanic: 'melt',
+        planets: [
+          'melt', 'melt', 'melt', 'normal', 'narrow', 'melt', 'normal', 'melt', 'narrow', 'melt',
+          'narrow+melt', 'normal', 'melt', 'narrow', 'narrow+melt', 'melt', 'normal', 'narrow+melt', 'narrow', 'narrow+melt',
+        ],
+      },
+      {
+        name: 'Broken Rings', mechanic: 'gap',
+        planets: [
+          'gap', 'gap', 'gap', 'normal', 'gap', 'melt', 'gap', 'narrow', 'gap', 'melt',
+          'gap+melt', 'gap', 'narrow', 'gap', 'gap+melt', 'normal', 'gap', 'narrow', 'melt', 'gap+melt',
+        ],
+      },
+      {
+        name: 'Overdrive', mechanic: 'accelerate',
+        planets: [
+          'accelerate', 'accelerate', 'accelerate', 'normal', 'gap', 'accelerate', 'melt', 'accelerate', 'normal', 'gap',
+          'narrow+accelerate', 'accelerate!', 'melt', 'narrow+accelerate', 'gap', 'accelerate!', 'normal', 'melt', 'narrow+accelerate', 'accelerate!',
+        ],
+      },
+      {
+        name: 'Reverse', mechanic: 'reverse',
+        planets: [
+          'reverse', 'reverse', 'reverse', 'narrow', 'accelerate', 'reverse', 'melt', 'reverse', 'narrow', 'accelerate',
+          'gap+reverse', 'reverse!', 'melt', 'gap+reverse', 'narrow', 'reverse!', 'accelerate', 'melt', 'gap+reverse', 'reverse!',
+        ],
+      },
+      {
+        name: 'Spin', mechanic: 'spin',
+        planets: [
+          'spin', 'spin', 'spin', 'gap', 'reverse', 'spin', 'accelerate', 'spin', 'gap', 'reverse',
+          'spin+melt', 'spin', 'accelerate!', 'spin+melt', 'gap', 'spin', 'reverse!', 'accelerate', 'spin+melt', 'spin',
+        ],
+      },
+      {
+        name: 'Asteroid Belt', mechanic: 'asteroids',
+        planets: [
+          'asteroids', 'asteroids', 'asteroids', 'spin', 'reverse', 'asteroids', 'accelerate', 'asteroids', 'spin', 'reverse',
+          'narrow+asteroids', 'asteroids', 'accelerate!', 'gap+asteroids', 'spin', 'narrow+asteroids', 'reverse!', 'asteroids', 'accelerate', 'gap+asteroids',
+        ],
+      },
+      {
+        name: 'Spiral', mechanic: 'spiral',
+        planets: [
+          'spiral', 'spiral', 'spiral', 'melt', 'spin', 'spiral', 'asteroids', 'spiral', 'melt', 'spin',
+          'gap+spiral', 'spiral!', 'asteroids', 'gap+spiral', 'melt', 'spiral!', 'spin', 'asteroids', 'gap+spiral', 'spiral!',
+        ],
+      },
+      {
+        name: 'Event Horizon', mechanic: 'blackhole', hintJumps: 3,
+        planets: [
+          'blackhole', 'blackhole', 'blackhole', 'spiral', 'spin', 'blackhole', 'asteroids', 'blackhole', 'spin', 'spiral',
+          'narrow+blackhole', 'blackhole', 'asteroids', 'blackhole+reverse', 'spin', 'narrow+blackhole', 'spiral!', 'blackhole', 'asteroids', 'blackhole+reverse',
+        ],
+      },
       {
         name: 'The Core',
         color: '#ffffff',
