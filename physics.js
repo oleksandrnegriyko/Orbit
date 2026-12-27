@@ -69,7 +69,7 @@ function inGap(p, angle, t) {
 // One step of a flight. Returns null, or what happened: { caught: planet } or { crashed: true }
 function stepFlight(b, dt, t, planets) {
   for (const p of planets) {
-    for (const m of p.spaceMechanics) if (m.flight(b, p, dt, t)) return { crashed: true };
+    for (const m of p.spaceMechanics) if (m.flight(b, p, dt, t)) return { crashed: true, by: m.id, at: p };
   }
   b.x += b.vx * dt;
   b.y += b.vy * dt;
@@ -164,7 +164,7 @@ function* jumpComfort(from, to, needMs, others = []) {
     const near = planets.some(p => {
       const dx = p.x - b.x, dy = p.y - b.y;
       const along = (dx * b.vx + dy * b.vy) / speed, miss = Math.abs(dx * b.vy - dy * b.vx) / speed;
-      return along > 0 && miss < p.capture + (curved ? 130 : 0);
+      return along > 0 && miss < p.capture + (curved ? 230 : 0);
     });
     if (!near) return false;
     const result = fly(b, t, from, planets, SETTINGS.fairness.screenHeight);

@@ -78,9 +78,14 @@ const SETTINGS = {
     },
     blackhole: {
       enabled: true, color: '#ffffff',
-      core: 11,                              // touching this circle means game over
-      pullRadius: { easy: 55, hard: 72 },    // the dashed circle: no pull outside it
-      force: { easy: 700, hard: 1300 },      // constant everywhere inside the circle
+      distance: { min: 325, max: 385 },      // to the next planet: there must be a way around
+      pullRadius: { easy: 96, hard: 116 },   // the circle of dust: no pull outside it
+      bend: { edge: 0.4, center: 2.2 },      // how strongly the flight bends at the border and in the center
+      coreShare: 0.145,                      // the black center, compared to the circle
+      horizonShare: 0.245,                   // closer than this the ball is swallowed
+      aside: { min: 8, max: 50 },            // how far from the straight way it stands
+      swallowSeconds: 0.75,
+      dust: 180,                             // specks of dust
     },
   },
   // Mechanics with a sharp version: at most one sharp thing per jump.

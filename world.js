@@ -53,7 +53,7 @@ function makePlanet(index, plan, from) {
 
   if (from) {
     // Capture zones of neighboring planets must not overlap
-    const dist = Math.max(between(plan.distance), from.capture + p.capture + p.room);
+    const dist = Math.max(between(p.farther || plan.distance), from.capture + p.capture + p.room);
     // The sideways shift is random, but the whole capture zone stays on screen
     p.x = rand(
       Math.max(EDGE + p.capture, from.x - dist * 0.75),

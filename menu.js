@@ -49,7 +49,6 @@ function updatePicker(picker, dt) {
 
 function drawPicker(picker, color) {
   drawTrail(picker.trail, picker.time, color);
-  drawGlow(picker.x, picker.y, 20, '#ffffff', 0.5);
   drawBall(picker.x, picker.y);
 }
 

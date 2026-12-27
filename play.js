@@ -34,6 +34,7 @@ function newGame(level = null, first = 0) {
     dice: Math.random, builder: null,
     trail: [], dust: [], pulse: null, popup: null, flash: -9,
     camera: 0, line: null, finish: null,
+    near: 0, hole: null, fall: null, shake: 0, // black holes
   };
   if (level) game.dice = seededDice(levelSeed(level, first));
   buildAhead(60);
@@ -109,7 +110,21 @@ function updateGame(dt) {
   while (g.trail.length && g.time - g.trail[0].t > SETTINGS.trailSeconds) g.trail.shift();
   g.planets = g.planets.filter(p => p === g.current || p.leftAt === null || g.time - p.leftAt < SETTINGS.fadeSeconds);
   if (g.mode === 'finish') updateFinish(dt);
+  updateHoles(dt);
   buildAhead(5);
+}
+
+// The ball disturbs the black hole it flies past, and the picture trembles
+function updateHoles(dt) {
+  const g = game;
+  g.near = 0;
+  for (const p of g.planets) {
+    if (!p.hole || (p.capturedAt ?? p.leftAt) !== null) continue;
+    const near = g.mode === 'fly' ? nearHole(g.ball, p.hole) : 0;
+    if (near > g.near) { g.near = near; g.hole = p.hole; }
+    updateHole(p.hole, dt, g.fall && g.fall.hole === p.hole && g.fall.k < 1 ? 1 : near);
+  }
+  g.shake = Math.max(g.shake * Math.exp(-dt * 7), g.fall && g.fall.k === 1 ? 0 : holeShake(g.near, g.fall));
 }
 
 const isAhead = p => p.leftAt === null && p !== game.current;
@@ -128,10 +143,15 @@ function stepGame() {
     else {
       const result = stepFlight(b, STEP, g.time, g.planets.filter(isAhead));
       if (result && result.caught) capture(result.caught);
+      else if (result && result.by === 'blackhole') swallow(result.at.hole);
       else if (result) die(true);
     }
     if (g.level && g.mode === 'fly' && b.y <= finishY()) startFinish(b.x);
     else if (g.mode === 'fly' && !b.home && isOutside()) die(false);
+  }
+  if (g.fall && g.fall.k < 1) {
+    if (stepFall(g.fall, b, STEP)) g.shake = 15;
+    else g.trail.push({ x: b.x, y: b.y, t: g.time });
   }
   if (g.mode === 'orbit' || g.mode === 'fly') g.trail.push({ x: b.x, y: b.y, t: g.time });
 }
@@ -181,6 +201,14 @@ function die(dust) {
   });
 }
 
+// The black hole spins the ball around and swallows it. The result appears after that
+function swallow(hole) {
+  const g = game;
+  die(false);
+  g.fall = startFall(g.ball, hole);
+  g.deadAt = g.time + SETTINGS.mechanics.blackhole.swallowSeconds;
+}
+
 // ---------- Drawing ----------
 function drawPulse() {
   const { pulse, time } = game;
@@ -227,8 +255,8 @@ function drawHint() {
   const g = game, { level } = g;
   if (!level || !level.hintJumps || g.mode !== 'orbit' || g.current.index >= level.hintJumps) return;
   const path = [];
-  fly(startFlight(g.orbit, g.current), g.time, g.current, g.planets.filter(isAhead), H, path);
-  ctx.fillStyle = '#fff';
+  const end = fly(startFlight(g.orbit, g.current), g.time, g.current, g.planets.filter(isAhead), H, path);
+  ctx.fillStyle = end && end.crashed ? '#ff8a94' : '#fff'; // red: this way leads into the hole
   path.forEach((point, i) => {
     ctx.globalAlpha = 0.6 * (1 - i / path.length * 0.6);
     circle(point.x, point.y, 1.7);
@@ -240,9 +268,11 @@ function drawHint() {
 function drawGame(clock) {
   const g = game;
   const view = finishView(); // zoom and shake near the finish line
-  drawStars(clock, g.camera);
+  drawStars(clock, g.camera, g.planets.filter(p => p.hole && (p.capturedAt ?? p.leftAt) === null)
+    .map(p => ({ ...p.hole, y: p.hole.y - g.camera })));
   ctx.save();
   ctx.translate(view.shakeX, view.shakeY);
+  if (!CALM) ctx.translate(Math.sin(clock * 71) * g.shake, Math.cos(clock * 83) * g.shake);
   ctx.translate(W / 2, view.y);
   ctx.scale(view.zoom, view.zoom);
   ctx.translate(-W / 2, -view.y);
@@ -255,13 +285,13 @@ function drawGame(clock) {
     // Obstacles are in the way only until the ball reaches their planet
     const since = p.capturedAt ?? p.leftAt;
     const spaceAlpha = since === null ? born : clamp(1 - (g.time - since) / 0.3, 0, 1);
-    if (spaceAlpha > 0) for (const m of p.spaceMechanics) m.drawSpace(p, spaceAlpha, g.time);
+    if (spaceAlpha > 0) for (const m of p.spaceMechanics) m.drawSpace(p, spaceAlpha, g.time, clock);
   }
   drawPulse();
   drawHint();
   if (g.level) drawFinishLine(clock);
   drawTrail(g.trail, g.time, `hsl(${g.current.hue} 70% 78%)`);
-  if (g.mode === 'orbit' || g.mode === 'fly') drawBall(g.ball.x, g.ball.y);
+  if (g.mode === 'orbit' || g.mode === 'fly' || (g.fall && g.fall.k < 1)) drawBall(g.ball.x, g.ball.y, g.near, g.hole, g.fall);
   drawPopup();
   ctx.restore();
 
@@ -281,10 +311,10 @@ function drawGame(clock) {
 function drawGameText() {
   const g = game, { level } = g;
   if (g.mode === 'finish' || g.mode === 'done') return drawFinishScreen();
-  if (g.mode === 'dead') {
+  if (g.mode === 'dead' && g.time >= g.deadAt) {
     // The screen darkens gradually to keep the dust visible. This does not delay a restart
     const k = clamp((g.time - g.deadAt) / SETTINGS.dustSeconds, 0, 1);
-    ctx.fillStyle = `rgba(0,0,0,${g.dust.length ? 0.78 * k * k : 0.78})`;
+    ctx.fillStyle = `rgba(0,0,0,${g.dust.length || g.fall ? 0.78 * k * k : 0.78})`;
     ctx.fillRect(0, 0, W, H);
     const y = H * 0.36;
     if (level) {

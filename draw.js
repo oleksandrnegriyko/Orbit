@@ -2,6 +2,8 @@
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
+// Some people ask their device for less motion: then nothing trembles
+const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FONT = '-apple-system, "Segoe UI", Roboto, sans-serif';
 const SOFT = '#c3c8d4';    // calm text color
 
@@ -117,13 +119,22 @@ const stars = Array.from({ length: 90 }, () => ({
   depth: random(0.08, 0.35), phase: random(0, TAU),
 }));
 
-function drawStars(clock, camera) {
+// holes: black holes on the screen, they bend the light of the stars
+function drawStars(clock, camera, holes = []) {
   ctx.fillStyle = '#fff';
   const span = H + 10;
   for (const s of stars) {
     const y = (((s.y - camera * s.depth) % span) + span) % span; // distant stars move slower
     ctx.globalAlpha = 0.35 + s.depth + 0.2 * Math.sin(clock * 1.3 + s.phase);
-    circle(s.x, y - 5, s.r);
+    let moveX = 0, moveY = 0;
+    for (const h of holes) {
+      const dx = s.x - h.x, dy = y - 5 - h.y, d = Math.hypot(dx, dy);
+      if (d > h.pull * 1.6) continue;
+      const push = 0.065 * h.pull * h.pull * (1 + h.excite) / Math.max(d, 12) * (1 - d / (h.pull * 1.6));
+      moveX += dx / d * push;
+      moveY += dy / d * push;
+    }
+    circle(s.x + moveX, y - 5 + moveY, s.r);
     ctx.fill();
   }
   ctx.globalAlpha = 1;
@@ -281,8 +292,22 @@ function drawTrail(trail, time, color) {
   ctx.globalAlpha = 1;
 }
 
-function drawBall(x, y) {
+// near: from 0 to 1, how close a black hole is. fall: the ball is being swallowed
+function drawBall(x, y, near = 0, hole = null, fall = null) {
+  drawGlow(x, y, 20, '#ffffff', 0.45);
   ctx.fillStyle = '#fff';
-  circle(x, y, SETTINGS.ballRadius);
+  if (!near && !fall) {
+    circle(x, y, SETTINGS.ballRadius);
+    ctx.fill();
+    return;
+  }
+  // The ball trembles and stretches towards the hole
+  const n = fall ? 1 : near, k = fall ? fall.k : 0, r = SETTINGS.ballRadius, tremble = CALM ? 0 : n * 2.6;
+  ctx.save();
+  ctx.translate(x + random(-tremble, tremble), y + random(-tremble, tremble));
+  ctx.rotate(Math.atan2(hole.y - y, hole.x - x) + k * 1.2);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * (1 + n * 0.55 + k * 0.6) * (1 - k * k * 0.75), r * (1 - n * 0.3) * (1 - k * k * 0.8), 0, 0, TAU);
   ctx.fill();
+  ctx.restore();
 }
