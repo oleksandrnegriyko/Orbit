@@ -26,7 +26,7 @@ Points: the next planet +1, flying over one planet +2, over two +3.
 | Mint, two arrows | Reverse: the ball changes direction, and blinks before it does. Double arrows: it happens more often |
 | Blue, coiled | Spiral: the orbit shrinks until the ball touches the planet. The shorter the tail, the less time |
 | Gray rocks, outline in the planet's color | Asteroids: dangerous only in flight |
-| Black, white dust | Black hole: bends the flight inside the circle of dust and swallows the ball at the center |
+| Black, white dust | Black hole: bends the flight inside the circle of dust and swallows the ball at the center. Dots show the future flight, red dots mean it ends in a crash |
 
 An arc with several complications has the color of the most dangerous one and the shapes of all of them.
 

@@ -255,16 +255,15 @@ function drawPopup() {
   ctx.globalAlpha = 1;
 }
 
-// The dotted line of the future flight (the first black holes in Journey)
-function drawHint() {
-  const g = game, { level } = g;
-  if (!level || !level.hintJumps || g.mode !== 'orbit' || g.current.index >= level.hintJumps) return;
-  const path = [];
-  const end = fly(startFlight(g.orbit, g.current), g.time + STEP, g.current, g.planets.filter(isAhead), H, path);
-  ctx.fillStyle = end && end.crashed ? '#ff8a94' : '#fff'; // red: this way leads into the hole
+// The dotted line of the future flight. It shows up when a black hole is on the way to the next planet
+function drawHint(orbit, from, time, ahead, height) {
+  if (!ahead.some(p => p.index === from.index + 1 && p.hole)) return;
+  const { size, color, danger } = SETTINGS.mechanics.blackhole.hint;
+  const path = [], end = fly(startFlight(orbit, from), time + STEP, from, ahead, height, path);
+  ctx.fillStyle = end && end.crashed ? danger : color;
   path.forEach((point, i) => {
-    ctx.globalAlpha = 0.6 * (1 - i / path.length * 0.6);
-    circle(point.x, point.y, 1.7);
+    ctx.globalAlpha = 0.95 - 0.35 * i / path.length;
+    circle(point.x, point.y, size);
     ctx.fill();
   });
   ctx.globalAlpha = 1;
@@ -293,7 +292,7 @@ function drawGame(clock) {
     if (spaceAlpha > 0) for (const m of p.spaceMechanics) m.drawSpace(p, spaceAlpha, g.time, clock);
   }
   drawPulse(g.pulse, g.time);
-  drawHint();
+  if (g.mode === 'orbit') drawHint(g.orbit, g.current, g.time, g.planets.filter(isAhead), H);
   if (g.level) drawFinishLine(clock);
   drawTrail(g.trail, g.time, `hsl(${g.current.hue} 70% 78%)`);
   if (g.mode === 'orbit' || g.mode === 'fly' || (g.fall && g.fall.k < 1)) drawBall(g.ball.x, g.ball.y, g.near, g.fall ? g.fall.hole : g.hole, g.fall);

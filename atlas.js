@@ -122,6 +122,7 @@ class Demo {
       for (const m of p.spaceMechanics) m.drawSpace(p, 1, this.time, clock);
     }
     drawPulse(this.pulse, this.time);
+    if (this.state === 'orbit') drawHint(this.orbit, this.current, this.time, this.ahead(), 760);
     drawTrail(this.trail, this.time, `hsl(${this.current.hue} 80% 78%)`);
     if (['orbit', 'fly', 'fall'].includes(this.state)) drawBall(this.ball.x, this.ball.y, this.near, this.hole, this.state === 'fall' ? this.fall : null);
     if (this.state === 'lost') drawDust(this.dust, this.since);

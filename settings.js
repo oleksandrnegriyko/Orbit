@@ -90,6 +90,8 @@ const SETTINGS = {
       windowShare: 1.35,                     // the right moment to tap must last longer than usual
       swallowSeconds: 0.75,
       dust: 180,                             // specks of dust
+      // Dots of the future flight. danger: this way the ball crashes or gets swallowed
+      hint: { size: 2.4, color: '#ffffff', danger: '#ff6474' },
     },
   },
   // These never appear together. (Of the sharp versions there is at most one per jump)
@@ -183,7 +185,7 @@ const SETTINGS = {
         ],
       },
       {
-        name: 'Event Horizon', mechanic: 'blackhole', hintJumps: 3,
+        name: 'Event Horizon', mechanic: 'blackhole',
         planets: [
           'blackhole', 'blackhole', 'blackhole', 'spiral', 'spin', 'blackhole', 'asteroids', 'blackhole', 'spin', 'spiral',
           'narrow+blackhole', 'blackhole', 'asteroids', 'blackhole+reverse', 'spin', 'narrow+blackhole', 'spiral!', 'blackhole', 'asteroids', 'blackhole+reverse',
