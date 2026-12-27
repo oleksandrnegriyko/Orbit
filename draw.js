@@ -241,11 +241,23 @@ function drawArc(p, alpha, clock, t, o) {
     glow.addColorStop(0.5, p.color);
     glow.addColorStop(0.7, p.color + '2e');
     glow.addColorStop(1, p.color + '00');
-    ctx.globalAlpha = visible * strength;
     ctx.strokeStyle = glow;
     ctx.lineWidth = width * 2;
-    traceArc(p, start, length);
+    ctx.lineCap = 'butt';
+    // Where the arc has ends, the glow fades away step by step instead of being cut
+    const open = p.gapSize || length < full, steps = 4;
+    const part = open ? Math.min(width * 1.2 / p.capture, length / 2) / steps : 0;
+    ctx.globalAlpha = visible * strength;
+    traceArc(p, start + part * steps, length - 2 * part * steps);
     ctx.stroke();
+    for (let i = 0; open && i < steps; i++) {
+      ctx.globalAlpha = visible * strength * (i + 0.5) / steps;
+      traceArc(p, start + part * i, part);
+      ctx.stroke();
+      traceArc(p, start + length - part * (i + 1), part);
+      ctx.stroke();
+    }
+    ctx.lineCap = 'round';
 
     ctx.globalAlpha = visible;
     ctx.strokeStyle = p.color;
@@ -263,8 +275,9 @@ function drawArc(p, alpha, clock, t, o) {
   }
   ctx.globalAlpha = visible;
   if (p.gapSize && length > 0) {
-    // Dots at the ends make the hole easy to see
+    // Glowing dots at the ends make the hole easy to see
     for (const a of [start, start + length]) {
+      drawGlow(Math.cos(a) * p.capture, Math.sin(a) * p.capture, 13, p.color, 0.8);
       circle(Math.cos(a) * p.capture, Math.sin(a) * p.capture, 3.5);
       ctx.fill();
     }
