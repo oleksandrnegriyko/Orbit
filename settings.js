@@ -11,6 +11,7 @@ const SETTINGS = {
     unlockAll: false,      // true: every Journey level is open
     coreWave: 1,           // 1 to 5: which wave of the final level to start from
     startAtFinish: false,  // true: a level starts on its last planet, right before the finish line
+    onlySharp: false,      // Endless: mechanics always come in their sharp version, if they have one
     onlyMechanic: '',      // Endless shows only this one, for example 'spiral'. Names are in mechanics below
   },
 
@@ -99,6 +100,7 @@ const SETTINGS = {
     // How often a jump has 0, 1, 2 or 3 complications (any numbers, compared to each other)
     complications: [28, 38, 27, 6.6],
     maxPerArc: 2,                            // complications on one arc
+    sharpChance: 0.3,                        // how often a mechanic comes in its sharp version, one per jump at most
     orbitSeconds: { min: 1.5, max: 2.4 },
     distance: { min: 205, max: 330 },
     tapWindowMs: 95,                         // see FAIRNESS

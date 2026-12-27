@@ -148,7 +148,7 @@ function endlessPlan(from) {
     (MECHANICS[id].place === 'orbit' ? mine : arrivals).push(id);
   }
   return {
-    mechanics: withStrength([...arriving, ...mine], dice, 0),
+    mechanics: withStrength([...arriving, ...mine], dice, SETTINGS.test.onlySharp ? 1 : set.sharpChance),
     arrivals,
     orbitSeconds: between(set.orbitSeconds), distance: set.distance, tapWindowMs: set.tapWindowMs,
   };

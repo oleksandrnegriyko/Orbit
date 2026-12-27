@@ -4,8 +4,8 @@ let game = null;
 
 // ---------- Best score (stored in the browser) ----------
 const anyTest = () => {
-  const { unlockAll, coreWave, startAtFinish, onlyMechanic } = SETTINGS.test;
-  return unlockAll || coreWave > 1 || startAtFinish || Boolean(onlyMechanic);
+  const { unlockAll, coreWave, startAtFinish, onlyMechanic, onlySharp } = SETTINGS.test;
+  return unlockAll || coreWave > 1 || startAtFinish || onlySharp || Boolean(onlyMechanic);
 };
 function load(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
