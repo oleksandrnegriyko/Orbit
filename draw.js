@@ -208,25 +208,16 @@ function drawArc(p, alpha, clock, t, o) {
     ctx.globalAlpha = visible;
     ctx.strokeStyle = p.color;
     ctx.lineWidth = 2.5;
-    if (p.dashed) {
-      // The dashes run together with the ball
-      ctx.setLineDash([13, 9]);
-      ctx.lineDashOffset = o ? -o.dir * o.turned * p.capture * 0.5 : -clock * 12;
-    }
-    traceArc(p, start, length);
+    traceArc(p, start, length); // main arcs are always solid lines
     ctx.stroke();
-    ctx.setLineDash([]);
   }
   ctx.strokeStyle = ctx.fillStyle = p.color;
   if (length < full) {
-    // Faint dots where the arc has already melted
-    ctx.globalAlpha = visible * 0.4;
-    ctx.lineWidth = 2;
-    ctx.lineCap = 'round';
-    ctx.setLineDash([0.1, 9]);
+    // A faint trace where the arc has already melted
+    ctx.globalAlpha = visible * 0.2;
+    ctx.lineWidth = 1.5;
     traceArc(p, start + length, full - length);
     ctx.stroke();
-    ctx.setLineDash([]);
   }
   ctx.globalAlpha = visible;
   if (p.gapSize && length > 0) {
@@ -237,7 +228,7 @@ function drawArc(p, alpha, clock, t, o) {
     }
   }
   for (const id of p.mechanics) {
-    if (MECHANICS[id].drawArc) MECHANICS[id].drawArc(p, visible, start, full, o);
+    if (MECHANICS[id].drawArc) MECHANICS[id].drawArc(p, visible, start, full, o, length, clock);
   }
   ctx.restore();
 }
