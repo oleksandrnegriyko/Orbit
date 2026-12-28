@@ -3,18 +3,19 @@
 // ---------- A ball that marks the chosen planet ----------
 // Used by the main menu and by the map. spot(id) returns { x, y, r }: where to circle.
 function createPicker(spot, chosen) {
-  return { spot, chosen, angle: 0, from: null, flown: 1, quiet: 0, trail: [], x: 0, y: 0, time: 0 };
+  return { spot, chosen, angle: 0, from: null, flown: 1, launch: null, trail: [], x: 0, y: 0, time: 0 };
 }
 
-// Tap on a planet: fly to it, or launch it if the ball is already there.
-// After a flight taps are ignored for a moment, so a double tap never launches anything.
+// One tap on a planet opens it. The ball flies there first, unless it is already circling it
 function pickPlanet(picker, id, launch) {
-  if (picker.flown < 1 || picker.quiet > 0) return;
+  if (picker.flown < 1) return;
   if (id === picker.chosen) return launch(id);
-  flyPicker(picker, id);
+  flyPicker(picker, id, launch);
 }
 
-function flyPicker(picker, id) {
+// launch: what to do after the landing, or null to stay on the screen
+function flyPicker(picker, id, launch = null) {
+  picker.launch = launch;
   picker.from = { x: picker.x, y: picker.y, angle: picker.angle };
   picker.chosen = id;
   picker.flown = 0;
@@ -23,7 +24,6 @@ function flyPicker(picker, id) {
 function updatePicker(picker, dt) {
   const set = SETTINGS.menu, spot = picker.spot(picker.chosen);
   picker.time += dt;
-  picker.quiet = Math.max(0, picker.quiet - dt);
   if (picker.flown < 1) {
     picker.flown = Math.min(1, picker.flown + dt / set.flightSeconds);
     const k = picker.flown, smooth = k * k * (3 - 2 * k), f = picker.from;
@@ -36,7 +36,7 @@ function updatePicker(picker, dt) {
     picker.y = (1 - smooth) ** 2 * f.y + 2 * (1 - smooth) * smooth * bend.y + smooth ** 2 * end.y;
     if (picker.flown === 1) {
       picker.angle = land;
-      picker.quiet = set.tapGuardSeconds;
+      if (picker.launch) goDark(() => picker.launch(picker.chosen));
     }
   } else {
     picker.angle += TAU / set.orbitSeconds * dt;
@@ -50,14 +50,6 @@ function updatePicker(picker, dt) {
 function drawPicker(picker, color) {
   drawTrail(picker.trail, picker.time, color);
   drawBall(picker.x, picker.y);
-}
-
-// Under the chosen planet
-function drawTapToPlay(picker, x, y, clock, label) {
-  if (picker.flown < 1) return;
-  ctx.globalAlpha = 0.65 + 0.35 * Math.sin(clock * 3.2);
-  text(label, x, y, 15);
-  ctx.globalAlpha = 1;
 }
 
 // ---------- Quiet life in the background ----------
@@ -255,7 +247,7 @@ const choiceSpot = id => ({ x: CHOICES[id].x * W, y: CHOICES[id].y * H, r: CHOIC
 const MENU = {
   picker: createPicker(choiceSpot, load('orbit-mode', 'journey') === 'endless' ? 'endless' : 'journey'),
   open() {
-    this.picker.quiet = SETTINGS.menu.tapGuardSeconds;
+    this.picker.launch = null;
     this.picker.trail = [];
   },
   update(dt) {
@@ -299,44 +291,41 @@ const MENU = {
       const under = { journey: `Level ${Math.min(journey.done + 1, LEVELS.length)}`, endless: `Best ${best}`, atlas: atlasProgress() }[id];
       text(c.name, x, y + r + 20, 22, { weight: 600 });
       text(under, x, y + r + 42, 15, { color: SOFT });
-      if (chosen) drawTapToPlay(this.picker, x, y + r + 63, clock, id === 'atlas' ? 'Tap to open' : 'Tap to play');
     }
     drawPicker(this.picker, CHOICES[this.picker.chosen].color);
   },
-  // An orange planet with golden rings stands for the letter O. A ball flies along the rings
+  // The letter O is an orbit: a golden ring with an orange planet inside, and the ball flies along it
   drawLogo(clock) {
-    const { logoColor, logoRing } = SETTINGS.menu;
-    const y = H * 0.135, size = 64, r = 17, half = r * 2.05;
-    ctx.font = `300 ${size}px ${FONT}`;
-    const word = ctx.measureText('rbit').width, gap = 9, left = (W - word - gap - half * 2) / 2;
+    const { logoColor, logoRing, logoPlanet, orbitSeconds } = SETTINGS.menu, line = 4.6, gap = 9, far = 15;
+    ctx.font = `300 64px ${FONT}`;
+    ctx.textBaseline = 'alphabetic';
+    const word = ctx.measureText('rbit').width, height = ctx.measureText('x').actualBoundingBoxAscent;
+    const r = height * 0.59 - line / 2 + 1, left = (W - word - gap - r * 2) / 2, y = H * 0.135 + 4;
     drawGlow(W / 2, y, 150, '#ffffff', 0.09);
     ctx.save();
-    ctx.translate(left + half, y + 4);
-    drawGlow(0, 0, r * 3, logoColor, 0.75);
-    const a = clock * TAU / 2.4, tilt = -0.36;
-    const rings = front => {
-      ctx.save();
-      ctx.rotate(tilt);
-      ctx.strokeStyle = logoRing;
-      for (const [size, width] of [[1.42, 2.6], [1.7, 1.3]]) {
-        ctx.lineWidth = width;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, r * size, r * size * 0.3, 0, front ? 0 : Math.PI, front ? Math.PI : TAU);
-        ctx.stroke();
-      }
-      if (Math.sin(a) > 0 === front) {
-        const x = Math.cos(a) * half, up = Math.sin(a) * half * 0.3;
-        drawGlow(x, up, 11, '#ffffff', 0.6);
-        ctx.fillStyle = '#fff';
-        circle(x, up, 3.6);
-        ctx.fill();
-      }
-      ctx.restore();
-    };
-    rings(false);
-    drawBody({ radius: r, hue: 16, tilt, pattern: 'stripes', spots: [] }, logoColor);
-    rings(true);
+    ctx.translate(left + r, y);
+    drawGlow(0, 0, r * 2.2, logoColor, 0.45);
+    drawBody(logoPlanet, logoColor);
+    // A soft light on both sides of the ring
+    const light = ctx.createRadialGradient(0, 0, r - far, 0, 0, r + far);
+    for (const [at, tone] of [[0, '00'], [0.33, '1f'], [0.5, '80'], [0.67, '2b'], [1, '00']]) light.addColorStop(at, logoRing + tone);
+    ctx.strokeStyle = light;
+    ctx.lineWidth = far * 2;
+    circle(0, 0, r);
+    ctx.stroke();
+    ctx.strokeStyle = logoRing;
+    ctx.lineWidth = line;
+    ctx.stroke();
+    const a = clock * TAU / orbitSeconds, x = Math.cos(a) * r, up = Math.sin(a) * r;
+    drawGlow(x, up, 15, '#ffffff', 0.8);
+    ctx.fillStyle = '#fff';
+    circle(x, up, 4.2);
+    ctx.fill();
     ctx.restore();
-    text('rbit', left + half * 2 + gap, y, size, { weight: 300, align: 'left' });
+    ctx.font = `300 64px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#fff';
+    ctx.fillText('rbit', left + r * 2 + gap, y + height / 2);
   },
 };

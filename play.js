@@ -32,7 +32,7 @@ function newGame(level = null, first = 0) {
     last: road.last,     // the number of the last planet
     mode: 'orbit',       // orbit: circling a planet, fly: in flight, dead: game over, finish and done: level completed
     time: 0, spare: 0, deadAt: 0, was: null,
-    score: 0, record: false,
+    score: 0, record: false, jumps: 0,
     planets: [start], current: start,
     orbit: startOrbit(start, Math.PI / 2, start.orbit, 1),
     ball: { x: start.x, y: start.y + start.orbit },
@@ -103,6 +103,7 @@ function updateGame(dt) {
   while (g.trail.length && g.time - g.trail[0].t > SETTINGS.trailSeconds) g.trail.shift();
   g.planets = g.planets.filter(p => p === g.current || p.leftAt === null || g.time - p.leftAt < SETTINGS.fadeSeconds);
   if (g.mode === 'finish') updateFinish(dt);
+  else if (g.mode === 'done') updateDawn(dt);
   updateHoles(dt);
   buildAhead(timeToBuild());
   if (g.mode === 'dead' && !g.level) buildRoad(roadOf(null), 3, 6); // the road of the next run
@@ -167,6 +168,7 @@ function capture(p) {
   g.current = p;
   g.mode = 'orbit';
   g.score += points;
+  g.jumps++;
   p.capturedAt = g.time;
   if (jump > 1) g.popup = { text: `+${points}`, jump, x: p.x, y: p.y - p.radius - 14, t: g.time };
   g.pulse = { planet: p, t: g.time };
@@ -270,6 +272,7 @@ function drawHint(orbit, from, time, ahead, height) {
 
 function drawGame(clock) {
   const g = game, now = shownTime(g), ball = shownBall(g), orbit = shownOrbit(g);
+  if (g.mode === 'done') return drawDawn(clock);
   const view = finishView(); // zoom and shake near the finish line
   drawStars(clock, g.camera, g.planets.filter(p => p.hole && (p.capturedAt ?? p.leftAt) === null)
     .map(p => ({ ...p.hole, y: p.hole.y - g.camera })));
@@ -313,7 +316,7 @@ function drawGame(clock) {
 
 function drawGameText() {
   const g = game, { level } = g;
-  if (g.mode === 'finish' || g.mode === 'done') return drawFinishScreen();
+  if (g.mode === 'finish') return drawFinishLight();
   if (g.mode === 'dead' && g.time >= g.deadAt) {
     // The screen darkens gradually to keep the dust visible. This does not delay a restart
     const k = clamp((g.time - g.deadAt) / SETTINGS.dustSeconds, 0, 1);
@@ -349,7 +352,7 @@ function drawGameText() {
     text(g.score, W / 2, 36, 44, { weight: 200 });
     text(SETTINGS.test.onlyMechanic ? 'Test mode' : `Best: ${best}`, W / 2, 68, 13, { color: SOFT });
   }
-  drawMenuButton(leaveGame);
+  drawBackButton(leaveGame);
   drawNews();
 }
 

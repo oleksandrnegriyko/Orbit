@@ -257,6 +257,13 @@ const SETTINGS = {
   arcGlow: { width: 17, strength: 0.5 },                                   // wide and soft
   planetLook: { saturation: 72, light: 53, glow: 0.5, glowSize: 3 },       // glowSize: compared to the planet
 
+  // ---------- SCREENS ----------
+  screens: {
+    tapGuardSeconds: 0.35,      // a new screen ignores taps this long, so an accidental double tap does nothing
+    darkSeconds: 0.18,          // the old screen goes dark after the ball lands on a menu planet
+    lightSeconds: 0.25,         // the new screen appears
+  },
+
   // ---------- MAIN MENU ----------
   menu: {
     journeyColor: '#3FA9FF',
@@ -264,9 +271,9 @@ const SETTINGS = {
     atlasColor: '#1FD6C1',
     logoColor: '#FF9838',
     logoRing: '#FFD36B',
+    logoPlanet: { radius: 7, hue: 16, tilt: 0, pattern: 'plain', spots: [] },
     orbitSeconds: 2.6,
     flightSeconds: 0.5,         // the ball flies to the other planet
-    tapGuardSeconds: 0.35,      // ignore taps this long after landing, so a double tap never starts a game
     fallingStarEvery: { min: 1.5, max: 4 },
     eventPause: { min: 3, max: 6 }, // between the saucer, the comet, the satellite and the constellation
   },

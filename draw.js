@@ -99,13 +99,6 @@ function drawButton(label, x, y, w, h, action, main = false) {
   buttons.push({ x: x - w / 2, y: y - h / 2, w, h, action });
 }
 
-// Three short lines in the top left corner: back to the menu
-function drawMenuButton(action) {
-  ctx.fillStyle = 'rgba(255,255,255,.7)';
-  for (let i = 0; i < 3; i++) ctx.fillRect(18, 26 + i * 7, 20, 2);
-  buttons.push({ x: 0, y: 0, w: 58, h: 62, action });
-}
-
 // An arrow in the top left corner: one step back
 function drawBackButton(action) {
   ctx.strokeStyle = 'rgba(255,255,255,.8)';
