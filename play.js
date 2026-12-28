@@ -21,72 +21,63 @@ let best = Number(load(BEST_KEY, 0)) || 0;
 // level: a level from the settings, or null for Endless.
 // first: the number of the planet to start from (more than 0 after a checkpoint).
 function newGame(level = null, first = 0) {
-  const start = firstPlanet(first);
+  const road = roadOf(level, first), start = road.planets[0];
+  if (!level) roads.delete(0); // Endless has a new road every time
+  for (const p of road.planets) {
+    p.capturedAt = p.leftAt = p.bornAt = null;
+    if (p.hole) Object.assign(p.hole, { excite: 0, flash: 9 });
+  }
   game = {
-    level,
-    last: level ? levelPlanets(level) : Infinity,  // the number of the last planet
+    level, road,
+    last: road.last,     // the number of the last planet
     mode: 'orbit',       // orbit: circling a planet, fly: in flight, dead: game over, finish and done: level completed
-    time: 0, spare: 0, deadAt: 0,
-    score: 0, record: false,
+    time: 0, spare: 0, deadAt: 0, was: null,
+    score: 0, record: false, jumps: 0,
     planets: [start], current: start,
     orbit: startOrbit(start, Math.PI / 2, start.orbit, 1),
     ball: { x: start.x, y: start.y + start.orbit },
-    dice: Math.random, builder: null,
     trail: [], dust: [], pulse: null, popup: null, flash: -9,
-    camera: 0, line: null, finish: null,
+    camera: 0, cameraSpeed: 0, line: null, finish: null,
     near: 0, hole: null, fall: null, shake: 0, // black holes
     news: null,          // "New in Atlas"
   };
-  if (level) game.dice = seededDice(levelSeed(level, first));
-  buildAhead(120);
+  buildAhead(road.planets.length > 4 ? 0 : 40); // the menu has probably prepared some of them already
   game.camera = cameraTarget();
   meetNext();
 }
 
 const cameraTarget = () => game.current.y - H * SETTINGS.planetAt;
 
-// ---------- Creating planets ahead ----------
-// Finding a fair planet takes time, so it is done in small pieces between frames.
-function* buildOne() {
-  const list = game.planets, from = list[list.length - 1], index = from.index + 1;
-  const { level } = game;
-  if (level && level.waves && index % level.wavePlanets === 1) {
-    dice = game.dice = seededDice(levelSeed(level, from.index)); // each wave has its own fixed dice
+// ---------- Planets ahead ----------
+// Continues the road and takes the next planets from it. The one after the current is always ready
+function buildAhead(milliseconds) {
+  const g = game, { road, current } = g, visible = current.index + SETTINGS.planetsAhead;
+  buildRoad(road, milliseconds, g.level ? road.last : visible + 4, current.index + 1);
+  for (let i = g.planets[g.planets.length - 1].index + 1; i <= Math.min(visible, roadEnd(road)); i++) {
+    const planet = road.planets[i - road.first];
+    planet.bornAt = g.time || null;
+    g.planets.push(planet);
   }
-  const plan = level ? journeyPlan(level, index) : endlessPlan(from);
-  const planet = yield* nextPlanet(list[list.length - 2], from, plan);
-  planet.nextArrivals = plan.arrivals;
-  planet.bornAt = game.time;
-  list.push(planet);
 }
 
-function buildAhead(milliseconds) {
-  const g = game, until = performance.now() + milliseconds;
-  const enough = () => {
-    const newest = g.planets[g.planets.length - 1].index;
-    return newest >= g.last || newest >= g.current.index + SETTINGS.planetsAhead;
-  };
-  dice = g.dice;
-  while (g.builder || !enough()) {
-    if (!g.builder) g.builder = buildOne();
-    if (g.builder.next().done) g.builder = null;
-    // Never run out of planets: the next one must be there before the ball can leave
-    const ready = g.planets[g.planets.length - 1].index > g.current.index || g.current.index >= g.last;
-    if (ready && performance.now() > until) break;
-  }
-  g.dice = dice;
-  dice = Math.random;
+// Milliseconds of a frame for building. Nothing while the ball flies or lands, unless few planets are left
+function timeToBuild() {
+  const g = game, reserve = roadEnd(g.road) - g.current.index;
+  if (reserve <= 1) return 10;
+  if (reserve <= 3) return 3;
+  return g.mode !== 'fly' && g.time - (g.current.capturedAt ?? -9) > 0.4 ? 4 : 0;
 }
 
 // ---------- Controls ----------
 function tapGame() {
   const g = game;
   if (g.mode === 'orbit') {
-    g.ball = startFlight(g.orbit, g.current);
+    leaveOrbit(g);
     g.current.leftAt = g.time;
     g.mode = 'fly';
     // From the last planet every flight upwards reaches the finish line
     if (g.current.index >= g.last && g.ball.vy < 0) g.ball.home = true;
+    stepGame();
   } else if (g.mode === 'dead') {
     restart();
   } else if (g.mode === 'finish') {
@@ -108,14 +99,22 @@ function updateGame(dt) {
     g.spare -= STEP;
     stepGame();
   }
-  g.camera += (cameraTarget() - g.camera) * (1 - Math.exp(-dt * SETTINGS.cameraSpeed));
+  moveCamera(dt);
   while (g.trail.length && g.time - g.trail[0].t > SETTINGS.trailSeconds) g.trail.shift();
   g.planets = g.planets.filter(p => p === g.current || p.leftAt === null || g.time - p.leftAt < SETTINGS.fadeSeconds);
   if (g.mode === 'finish') updateFinish(dt);
+  else if (g.mode === 'done') updateDawn(dt);
   updateHoles(dt);
-  // The fewer planets are ready, the more time each frame gives to building them
-  const reserve = g.planets[g.planets.length - 1].index - g.current.index;
-  buildAhead(Math.max(6, 27 - 7 * reserve));
+  buildAhead(timeToBuild());
+  if (g.mode === 'dead' && !g.level) buildRoad(roadOf(null), 3, 6); // the road of the next run
+}
+
+// The camera starts and stops softly, like a weight on a spring
+function moveCamera(dt) {
+  const g = game, target = cameraTarget(), k = SETTINGS.cameraSpeed;
+  const far = g.camera - target, push = (g.cameraSpeed + k * far) * dt, calm = Math.exp(-k * dt);
+  g.camera = target + (far + push) * calm;
+  g.cameraSpeed = (g.cameraSpeed - k * push) * calm;
 }
 
 // The ball disturbs the black hole it flies past, and the picture trembles
@@ -135,6 +134,7 @@ const isAhead = p => p.leftAt === null && p !== game.current;
 
 function stepGame() {
   const g = game, b = g.ball;
+  remember(g);
   g.time += STEP;
   if (g.mode === 'orbit') {
     const o = g.orbit, p = g.current;
@@ -168,6 +168,7 @@ function capture(p) {
   g.current = p;
   g.mode = 'orbit';
   g.score += points;
+  g.jumps++;
   p.capturedAt = g.time;
   if (jump > 1) g.popup = { text: `+${points}`, jump, x: p.x, y: p.y - p.radius - 14, t: g.time };
   g.pulse = { planet: p, t: g.time };
@@ -218,7 +219,7 @@ function swallow(hole) {
 // ---------- Drawing ----------
 function drawPulse(pulse, time) {
   if (!pulse) return;
-  const k = (time - pulse.t) / 0.45, p = pulse.planet;
+  const k = Math.max(0, time - pulse.t) / 0.45, p = pulse.planet;
   if (k >= 1) return;
   ctx.globalAlpha = (1 - k) * 0.8;
   ctx.strokeStyle = p.color;
@@ -270,7 +271,8 @@ function drawHint(orbit, from, time, ahead, height) {
 }
 
 function drawGame(clock) {
-  const g = game;
+  const g = game, now = shownTime(g), ball = shownBall(g), orbit = shownOrbit(g);
+  if (g.mode === 'done') return drawDawn(clock);
   const view = finishView(); // zoom and shake near the finish line
   drawStars(clock, g.camera, g.planets.filter(p => p.hole && (p.capturedAt ?? p.leftAt) === null)
     .map(p => ({ ...p.hole, y: p.hole.y - g.camera })));
@@ -283,19 +285,19 @@ function drawGame(clock) {
   ctx.translate(0, -g.camera);
   for (const p of g.planets) {
     if (p.y < g.camera - 130) continue; // still above the screen
-    const born = p.bornAt ? clamp((g.time - p.bornAt) / 0.3, 0, 1) : 1;
-    const alpha = p.leftAt === null ? born : clamp(1 - (g.time - p.leftAt) / SETTINGS.fadeSeconds, 0, 1);
-    drawPlanet(p, alpha, clock, g.time, p === g.current ? g.orbit : null);
+    const born = p.bornAt ? clamp((now - p.bornAt) / 0.3, 0, 1) : 1;
+    const alpha = p.leftAt === null ? born : clamp(1 - (now - p.leftAt) / SETTINGS.fadeSeconds, 0, 1);
+    drawPlanet(p, alpha, clock, now, p === g.current ? orbit : null);
     // Obstacles are in the way only until the ball reaches their planet
     const since = p.capturedAt ?? p.leftAt;
-    const spaceAlpha = since === null ? born : clamp(1 - (g.time - since) / 0.3, 0, 1);
-    if (spaceAlpha > 0) for (const m of p.spaceMechanics) m.drawSpace(p, spaceAlpha, g.time, clock);
+    const spaceAlpha = since === null ? born : clamp(1 - (now - since) / 0.3, 0, 1);
+    if (spaceAlpha > 0) for (const m of p.spaceMechanics) m.drawSpace(p, spaceAlpha, now, clock);
   }
-  drawPulse(g.pulse, g.time);
-  if (g.mode === 'orbit') drawHint(g.orbit, g.current, g.time, g.planets.filter(isAhead), H);
+  drawPulse(g.pulse, now);
+  if (g.mode === 'orbit') drawHint(orbit, g.current, now, g.planets.filter(isAhead), H);
   if (g.level) drawFinishLine(clock);
-  drawTrail(g.trail, g.time, `hsl(${g.current.hue} 70% 78%)`);
-  if (g.mode === 'orbit' || g.mode === 'fly' || (g.fall && g.fall.k < 1)) drawBall(g.ball.x, g.ball.y, g.near, g.fall ? g.fall.hole : g.hole, g.fall);
+  drawTrail(g.trail, now, `hsl(${g.current.hue} 70% 78%)`);
+  if (g.mode === 'orbit' || g.mode === 'fly' || (g.fall && g.fall.k < 1)) drawBall(ball.x, ball.y, g.near, g.fall ? g.fall.hole : g.hole, g.fall);
   drawPopup();
   ctx.restore();
 
@@ -314,7 +316,7 @@ function drawGame(clock) {
 
 function drawGameText() {
   const g = game, { level } = g;
-  if (g.mode === 'finish' || g.mode === 'done') return drawFinishScreen();
+  if (g.mode === 'finish') return drawFinishLight();
   if (g.mode === 'dead' && g.time >= g.deadAt) {
     // The screen darkens gradually to keep the dust visible. This does not delay a restart
     const k = clamp((g.time - g.deadAt) / SETTINGS.dustSeconds, 0, 1);
@@ -350,7 +352,7 @@ function drawGameText() {
     text(g.score, W / 2, 36, 44, { weight: 200 });
     text(SETTINGS.test.onlyMechanic ? 'Test mode' : `Best: ${best}`, W / 2, 68, 13, { color: SOFT });
   }
-  drawMenuButton(leaveGame);
+  drawBackButton(leaveGame);
   drawNews();
 }
 

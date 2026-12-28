@@ -187,3 +187,46 @@ function wavePlan(level, index) {
   }
   return { ...level, mechanics: withStrength(ids, () => wave.hard, level.sharpChance), keep: true };
 }
+
+// ---------- The road: planets in the order the ball meets them ----------
+// Finding a fair planet takes time, so a road is built in small pieces, ahead of the ball and in calm moments.
+// A Journey level always looks the same, so it is built once and then used again.
+const roads = new Map();
+
+// level: a level from the settings, or null for Endless. first: the number of the planet it starts from
+function roadOf(level, first = 0) {
+  const seed = level ? levelSeed(level, first) : 0;
+  if (!roads.has(seed)) {
+    dice = level ? seededDice(seed + 50) : Math.random; // the first planet of a level is always the same too
+    const start = firstPlanet(first);
+    dice = Math.random;
+    roads.set(seed, {
+      level, first, last: level ? levelPlanets(level) : Infinity,
+      planets: [start], dice: level ? seededDice(seed) : Math.random, builder: null,
+    });
+  }
+  return roads.get(seed);
+}
+const roadEnd = road => road.planets[road.planets.length - 1].index;
+
+function* buildOne(road) {
+  const { level, planets } = road, from = planets[planets.length - 1], index = from.index + 1;
+  // Each wave of the final level has its own fixed dice
+  if (level && level.waves && index % level.wavePlanets === 1) dice = seededDice(levelSeed(level, from.index));
+  const plan = level ? journeyPlan(level, index) : endlessPlan(from);
+  const planet = yield* nextPlanet(planets[planets.length - 2], from, plan);
+  planet.nextArrivals = plan.arrivals;
+  planets.push(planet);
+}
+
+// Works for the given time, until planet number upTo is ready. atLeast: this one cannot wait
+function buildRoad(road, milliseconds, upTo, atLeast = 0) {
+  const end = Math.min(upTo, road.last), until = performance.now() + milliseconds;
+  dice = road.dice;
+  while (roadEnd(road) < end && (roadEnd(road) < atLeast || performance.now() < until)) {
+    road.builder ??= buildOne(road);
+    if (road.builder.next().done) road.builder = null;
+  }
+  road.dice = dice;
+  dice = Math.random;
+}

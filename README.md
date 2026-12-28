@@ -7,7 +7,7 @@ Hit the glowing arc of the next planet to be caught by it.
 
 ## Modes
 
-- **Journey:** 11 levels on a constellation map. Each one has 20 planets: about half show something new, the rest repeat what you already know. The last level, The Core, has 50 planets and a checkpoint after every 10.
+- **Journey:** 11 levels on a constellation map. Each one has 20 planets: about half show something new, the rest repeat what you already know. The last level, The Core, has 50 planets and a checkpoint after every 10. A finished level shows how many jumps it took: flying over a planet saves one.
 - **Endless:** everything at random from the first planet. The best score is saved.
 - **Atlas:** a page for every arc and obstacle, with a live example and a place to try it without losing. Pages open as you meet things in Journey.
 
@@ -41,10 +41,11 @@ Controls: tap on a phone, click or press Space on a computer.
 - `settings.js`: all the numbers, colors and levels, a switch for each mechanic, and test options
 - `mechanics/`: one small file per mechanic. Everything registered there gets into Endless automatically
 - `physics.js`: orbits, flights and the check that every jump is possible
-- `world.js`: creates planets
+- `world.js`: creates planets and builds the road ahead of the ball in small pieces
 - `draw.js`: stars, planets, arcs, buttons
 - `play.js`: one run of the game
 - `journey.js`: levels, checkpoints, finish line
+- `dawn.js`: the sunrise after a finished level
 - `atlas.js`: the pages about arcs and obstacles
 - `menu.js`, `map.js`: the main menu and the level map
 - `main.js`: screens, taps, main loop

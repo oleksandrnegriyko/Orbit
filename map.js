@@ -5,10 +5,10 @@ const nodeRadius = i => i === LEVELS.length - 1 ? 34 : 25;
 
 const MAP = {
   picker: createPicker(i => ({ ...nodeAt(i), r: nodeRadius(i) + 13 }), Math.min(journey.done, LEVELS.length - 1)),
-  scroll: 0, speed: 0, drag: null, unlock: 1,
+  scroll: 0, speed: 0, drag: null, unlock: 1, playNext: false,
   looks: LEVELS.map((level, i) => ({
     hue: (i * 47 + 200) % 360, tilt: 0.3 - (i % 3) * 0.3,
-    pattern: ['plain', 'ring', 'plain'][i % 3], spots: [], // simple looks keep the numbers readable
+    radius: nodeRadius(i), pattern: ['plain', 'ring', 'plain'][i % 3], spots: [], // simple looks keep the numbers readable
   })),
 
   open() {
@@ -17,20 +17,25 @@ const MAP = {
     if (justUnlocked) this.jumpTo(newest - 1);
     else if (!isOpen(this.picker.chosen)) this.jumpTo(newest);
     justUnlocked = false;
-    this.picker.quiet = SETTINGS.menu.tapGuardSeconds;
+    this.picker.launch = null;
+    this.playNext = false;
     this.scroll = this.limit(nodeAt(this.picker.chosen).y - H * 0.55);
     this.speed = 0;
     this.drag = null;
   },
-  // After a finished level: on to the following one
+  // After a finished level the ball flies to the following one, and it starts by itself
   openAfter(level) {
     const next = LEVELS.indexOf(level) + 1, replay = !justUnlocked;
     showScreen(this);
-    if (replay && next < LEVELS.length && isOpen(next)) {
-      this.jumpTo(next - 1);
-      updatePicker(this.picker, 0);
-      flyPicker(this.picker, next);
-    }
+    this.playNext = true;
+    if (!replay) return; // the line to the new level lights up first, see update
+    this.jumpTo(next - 1);
+    this.scroll = this.limit(nodeAt(next - 1).y - H * 0.55);
+    updatePicker(this.picker, 0);
+    this.flyTo(next);
+  },
+  flyTo(i) {
+    flyPicker(this.picker, i, this.playNext ? () => this.launch(i) : null);
   },
   jumpTo(i) {
     Object.assign(this.picker, { chosen: i, flown: 1, trail: [] });
@@ -42,9 +47,10 @@ const MAP = {
   update(dt) {
     if (this.unlock < 1) {
       this.unlock = Math.min(1, this.unlock + dt / SETTINGS.map.unlockSeconds);
-      if (this.unlock === 1) flyPicker(this.picker, Math.min(journey.done, LEVELS.length - 1));
+      if (this.unlock === 1) this.flyTo(Math.min(journey.done, LEVELS.length - 1));
     }
     updatePicker(this.picker, dt);
+    prepareLevel(LEVELS[this.picker.chosen], this.picker.flown < 1 ? 2 : 4);
     if (!this.drag) {
       this.scroll = this.limit(this.scroll + this.speed * dt);
       this.speed *= Math.exp(-dt * 4);
@@ -113,7 +119,7 @@ const MAP = {
     ctx.fillStyle = shade;
     ctx.fillRect(0, 0, W, 96);
     text('Journey', W / 2, 34, 24, { weight: 300 });
-    drawMenuButton(() => showScreen(MENU));
+    drawBackButton(() => showScreen(MENU));
   },
   drawLine(a, b, color, part, width = 1.5) {
     ctx.strokeStyle = color;
@@ -128,7 +134,6 @@ const MAP = {
     if (y - this.scroll < -90 || y - this.scroll > H + 90) return;
     // The newest planet lights up when the line reaches it
     const lit = !isOpen(i) ? 0 : i === journey.done && this.unlock < 1 ? clamp((this.unlock - 0.65) / 0.35, 0, 1) : 1;
-    const look = { ...this.looks[i], radius: r };
     ctx.save();
     ctx.translate(x, y);
     circle(0, 0, r);
@@ -140,18 +145,13 @@ const MAP = {
     if (lit > 0) {
       ctx.globalAlpha = lit;
       drawGlow(0, 0, r * 2.9 + (1 - lit) * 50, color, 0.65 + 0.08 * Math.sin(clock * 1.5 + i));
-      drawBody(look, color);
+      drawBody(this.looks[i], color);
     }
     ctx.restore();
     // Dark numbers are easy to read on every color
     text(i + 1, x, y + 1, r * 0.85, { weight: 700, color: lit > 0.5 ? '#0b0d12' : '#6b7180' });
     const right = x < W / 2, side = x + (right ? 1 : -1) * (r + 26), align = right ? 'left' : 'right';
-    text(level.name, side, y - (this.picker.chosen === i ? 9 : 0), 17, { weight: 600, align, color: lit > 0.5 ? '#fff' : '#6b7180' });
-    if (this.picker.chosen === i && this.unlock === 1 && this.picker.flown === 1) {
-      ctx.globalAlpha = 0.65 + 0.35 * Math.sin(clock * 3.2);
-      text('Tap to play', side, y + 13, 15, { align });
-      ctx.globalAlpha = 1;
-    }
+    text(level.name, side, y, 17, { weight: 600, align, color: lit > 0.5 ? '#fff' : '#6b7180' });
     if (level.waves && journey.flawless) text('★ Flawless', x, y - r - 28, 16, { weight: 600, color: '#FFE27A' });
   },
 };

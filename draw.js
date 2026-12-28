@@ -1,7 +1,7 @@
 // DRAWING: the canvas, stars, planets, arcs and buttons shared by all screens.
 
 const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
+let ctx = canvas.getContext('2d');
 // Some people ask their device for less motion: then nothing trembles
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FONT = '-apple-system, "Segoe UI", Roboto, sans-serif';
@@ -99,13 +99,6 @@ function drawButton(label, x, y, w, h, action, main = false) {
   buttons.push({ x: x - w / 2, y: y - h / 2, w, h, action });
 }
 
-// Three short lines in the top left corner: back to the menu
-function drawMenuButton(action) {
-  ctx.fillStyle = 'rgba(255,255,255,.7)';
-  for (let i = 0; i < 3; i++) ctx.fillRect(18, 26 + i * 7, 20, 2);
-  buttons.push({ x: 0, y: 0, w: 58, h: 62, action });
-}
-
 // An arrow in the top left corner: one step back
 function drawBackButton(action) {
   ctx.strokeStyle = 'rgba(255,255,255,.8)';
@@ -184,8 +177,29 @@ function drawPattern(p) {
   }
 }
 
-// The ball of the planet itself, without its arc
+// The ball of the planet itself, without its arc.
+// It never changes, so every planet is painted once and then reused as a picture
+const bodies = []; // the latest planets: { p, fill, scale, half, picture }
 function drawBody(p, fill) {
+  let body = bodies.find(b => b.p === p && b.fill === fill && b.scale === scale);
+  if (!body) {
+    const { a, b } = ctx.getTransform(), detail = Math.max(2, Math.hypot(a, b)); // sharp on any screen
+    const half = p.radius * (p.pattern === 'ring' ? 1.42 : 1) + 1; // the ring is wider than the planet
+    const picture = bodies.length < 40 ? document.createElement('canvas') : bodies.shift().picture;
+    picture.width = picture.height = Math.ceil(half * 2 * detail);
+    body = { p, fill, scale, half, picture };
+    bodies.push(body);
+    const main = ctx;
+    ctx = picture.getContext('2d');
+    ctx.scale(picture.width / (half * 2), picture.width / (half * 2));
+    ctx.translate(half, half);
+    paintBody(p, fill);
+    ctx = main;
+  }
+  ctx.drawImage(body.picture, -body.half, -body.half, body.half * 2, body.half * 2);
+}
+
+function paintBody(p, fill) {
   const r = p.radius;
   ctx.save();
   ctx.rotate(p.tilt);
@@ -299,7 +313,7 @@ function drawPlanet(p, alpha, clock, t, o) {
 function drawTrail(trail, time, color) {
   ctx.lineCap = 'round';
   ctx.strokeStyle = color;
-  for (let i = 1; i < trail.length; i++) {
+  for (let i = 1; i < trail.length && trail[i].t <= time; i++) {
     const k = 1 - (time - trail[i].t) / SETTINGS.trailSeconds;
     if (k <= 0) continue;
     ctx.globalAlpha = k * 0.7;

@@ -8,14 +8,23 @@ const PLAY = {
 };
 
 let screen = MENU;
-let fade = 1; // a new screen appears smoothly
+let fade = 1;       // a new screen appears smoothly
+let guard = 0;      // seconds left while taps are ignored
+let leaving = null; // the screen goes dark: { t, action }, and then the action opens another one
 
 function showScreen(next) {
   screen = next;
   buttons = [];
   fade = 1;
+  guard = SETTINGS.screens.tapGuardSeconds;
+  leaving = null;
   if (screen.open) screen.open();
 }
+
+function goDark(action) {
+  leaving = { t: 0, action };
+}
+const isQuiet = () => guard > 0 || leaving !== null;
 
 // From a level back to the map, from Endless back to the menu
 function leaveGame() {
@@ -31,6 +40,7 @@ function toWorld(e) {
 addEventListener('pointerdown', e => {
   if (!e.isPrimary || e.button !== 0) return;
   e.preventDefault();
+  if (isQuiet()) return;
   const [x, y] = toWorld(e);
   if (screen !== PLAY && tapButton(x, y)) return;
   screen.down(x, y);
@@ -42,12 +52,12 @@ addEventListener('wheel', e => { if (screen.scrollBy) screen.scrollBy(e.deltaY);
 addEventListener('keydown', e => {
   if (e.code !== 'Space' || e.repeat) return;
   e.preventDefault();
-  screen.key();
+  if (!isQuiet()) screen.key();
 });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('resize', () => {
   resizeCanvas();
-  if (game) game.camera = cameraTarget();
+  if (game) Object.assign(game, { camera: cameraTarget(), cameraSpeed: 0 });
 });
 
 // ---------- Main loop: move and draw many times per second ----------
@@ -56,17 +66,21 @@ function frame(now) {
   // If the tab was in the background, don't jump ahead
   const dt = clamp((now - last) / 1000, 0, 0.05);
   last = now;
+  guard = Math.max(0, guard - dt);
   screen.update(dt);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
   buttons = [];
   screen.draw(now / 1000);
-  if (fade > 0) {
-    ctx.fillStyle = `rgba(0,0,0,${fade})`;
+  if (leaving) leaving.t = Math.min(1, leaving.t + dt / SETTINGS.screens.darkSeconds);
+  const dark = leaving ? leaving.t : fade;
+  if (dark > 0) {
+    ctx.fillStyle = `rgba(0,0,0,${dark})`;
     ctx.fillRect(0, 0, W, H);
-    fade = Math.max(0, fade - dt / 0.25);
   }
+  fade = Math.max(0, fade - dt / SETTINGS.screens.lightSeconds);
+  if (leaving && leaving.t === 1) leaving.action();
   requestAnimationFrame(frame);
 }
 

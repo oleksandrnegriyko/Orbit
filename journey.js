@@ -40,7 +40,8 @@ function saveJourney() {
 }
 
 // ---------- Playing a level ----------
-function startLevel(level) {
+// The planet to start from: more than 0 after a checkpoint
+function levelStart(level) {
   const { test } = SETTINGS;
   let first = 0;
   if (level.waves) {
@@ -50,9 +51,12 @@ function startLevel(level) {
     }
     first = coreState.wave * level.wavePlanets;
   }
-  if (test.startAtFinish) first = levelPlanets(level);
-  newGame(level, first);
+  return test.startAtFinish ? levelPlanets(level) : first;
 }
+const startLevel = level => newGame(level, levelStart(level));
+
+// Builds a level while the player is still on another screen
+const prepareLevel = (level, milliseconds) => buildRoad(roadOf(level, levelStart(level)), milliseconds, Infinity);
 
 function startCoreOver() {
   coreState.wave = 0;
@@ -113,7 +117,7 @@ function startFinish(x) {
   const count = isCore ? set.coreRays : set.rays;
   g.mode = 'finish';
   g.finish = {
-    x, y: finishY(), t: 0, isCore,
+    x, y: finishY(), t: 0, isCore, after: 0, // after: seconds on the last screen
     seconds: isCore ? set.coreSeconds : set.seconds,
     // Rays burst out one after another, up and to the sides
     rays: Array.from({ length: count }, (_, i) => ({
@@ -131,7 +135,7 @@ function updateFinish(dt) {
 function completeLevel() {
   const g = game, i = LEVELS.indexOf(g.level);
   g.mode = 'done';
-  g.finish.t = 1;
+  g.finish.white = finishLight(g.finish.t);
   if (g.level.waves) {
     g.finish.flawless = coreState.clean;
     if (coreState.clean) journey.flawless = true;
@@ -216,23 +220,10 @@ function drawFinishLine(clock) {
   ctx.restore();
 }
 
-function drawFinishScreen() {
-  const g = game, f = g.finish, done = g.mode === 'done';
-  // Light softly fills the screen and goes out
-  const white = done ? 0 : clamp((f.t - 0.5) / 0.25, 0, 1) * clamp((1 - f.t) / 0.15, 0, 1);
-  const dark = done ? 0.8 : clamp((f.t - 0.8) / 0.2, 0, 1) * 0.8;
-  ctx.fillStyle = `rgba(0,0,0,${dark})`;
+// Light fills the screen at the end of the animation. The sunrise begins under it (see dawn.js)
+const finishLight = t => 0.92 * clamp((t - 0.62) / 0.26, 0, 1);
+
+function drawFinishLight() {
+  ctx.fillStyle = `rgba(255,255,255,${finishLight(game.finish.t)})`;
   ctx.fillRect(0, 0, W, H);
-  if (white > 0) {
-    ctx.fillStyle = `rgba(255,255,255,${white * 0.92})`;
-    ctx.fillRect(0, 0, W, H);
-  }
-  if (!done) return;
-  const y = H * 0.34;
-  drawGlow(W / 2, y, 190, levelColor(g.level), 0.25);
-  text('Level complete', W / 2, y, 42, { weight: 300 });
-  text(g.level.name, W / 2, y + 44, 20, { color: SOFT });
-  text(f.flawless ? 'Flawless!' : `Points: ${g.score}`, W / 2, y + 76, 18, { color: f.flawless ? '#FFE27A' : SOFT });
-  drawButton('Next', W / 2, y + 148, 180, 54, () => MAP.openAfter(g.level), true);
-  drawButton('Menu', W / 2, y + 214, 180, 54, () => showScreen(MENU));
 }
