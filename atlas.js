@@ -33,7 +33,7 @@ class Demo {
     if (leaves) this.planets.push(make(2, false, this.planets[1], 150));
     this.planets.forEach((p, i) => { p.hue = [212, 288, 168][i]; p.pattern = ['swirl', 'stripes', 'craters'][i]; });
     this.hole = this.planets[1].hole;
-    Object.assign(this, { time: 0, spare: 0, trail: [], dust: [], near: 0, fall: null, shake: 0, pulse: null, current: first });
+    Object.assign(this, { time: 0, spare: 0, trail: [], dust: [], near: 0, fall: null, shake: 0, pulse: null, current: first, was: null });
     this.orbit = startOrbit(first, Math.PI / 2, first.orbit, 1);
     this.ball = { x: first.x, y: first.y + first.orbit };
     this.set('orbit');
@@ -51,16 +51,17 @@ class Demo {
 
   tap() {
     if (this.state !== 'orbit' || this.current === this.planets.at(-1)) return;
-    this.ball = startFlight(this.orbit, this.current);
+    leaveOrbit(this);
     this.set('fly');
+    this.step();
   }
   // Whether the scene should jump at this moment when it plays by itself
   isGoodMoment() {
-    const o = this.orbit, p = this.current, turns = o.turned / TAU;
+    const o = shownOrbit(this), p = this.current, turns = o.turned / TAU;
     const wait = p.index === 0 ? 0.35
       : { melt: 1.1, accelerate: 3.6, reverse: this.sharp ? 2 : 2.6, spiral: p.spiralTurns * (this.sharp ? 0.25 : 0.45) }[this.id] ?? 0.5;
     if (turns < wait) return false;
-    const path = [], r = fly(startFlight(o, p), this.time + STEP, p, this.ahead(), 760, path);
+    const path = [], r = fly(startFlight(o, p), shownTime(this) + STEP, p, this.ahead(), 760, path);
     if (this.goal === 'hole' && this.hole && p.index === 0) return Boolean(r && r.by === 'blackhole');
     if (!r || !r.caught) return false;
     // Prefer a beautiful flight close to the hole
@@ -69,13 +70,18 @@ class Demo {
 
   update(dt) {
     this.since += dt;
-    for (this.spare += dt; this.spare >= STEP; this.spare -= STEP) this.step();
+    for (this.spare += dt; this.spare >= STEP;) {
+      this.spare -= STEP;
+      this.step();
+    }
+    if (this.auto && this.state === 'orbit' && this.current !== this.planets.at(-1) && this.isGoodMoment()) this.tap();
     while (this.trail.length && this.time - this.trail[0].t > SETTINGS.trailSeconds) this.trail.shift();
     this.near = this.hole && this.state === 'fly' ? nearHole(this.ball, this.hole) : 0;
     if (this.hole) updateHole(this.hole, dt, this.state === 'fall' ? 1 : this.near);
     this.shake = Math.max(this.shake * Math.exp(-dt * 7), holeShake(this.near, this.state === 'fall' ? this.fall : null));
   }
   step() {
+    remember(this);
     this.time += STEP;
     const { state, current: p, ball: b, orbit: o } = this;
     if (state === 'orbit') {
@@ -83,8 +89,7 @@ class Demo {
       b.x = p.x + Math.cos(o.angle) * o.dist;
       b.y = p.y + Math.sin(o.angle) * o.dist;
       if (o.ended) return this.lose();
-      if (p === this.planets.at(-1)) { if (this.since > 1.7) return this.next(); }
-      else if (this.auto && this.isGoodMoment()) this.tap();
+      if (p === this.planets.at(-1) && this.since > 1.7) return this.next();
     } else if (state === 'fly') {
       const r = stepFlight(b, STEP, this.time, this.ahead());
       if (r && r.caught) {
@@ -113,18 +118,19 @@ class Demo {
   // Draws the scene with its middle at x, y
   draw(clock, x, y, scale) {
     const middle = (this.planets[0].y + this.planets.at(-1).y) / 2, shake = CALM ? 0 : this.shake;
+    const now = shownTime(this), ball = shownBall(this), orbit = shownOrbit(this), inOrbit = this.state === 'orbit';
     ctx.save();
     ctx.translate(x + Math.sin(clock * 71) * shake, y + Math.cos(clock * 83) * shake);
     ctx.scale(scale, scale);
     ctx.translate(-W / 2, -middle);
     for (const p of this.planets) {
-      drawPlanet(p, 1, clock, this.time, p === this.current && this.state === 'orbit' ? this.orbit : null);
-      for (const m of p.spaceMechanics) m.drawSpace(p, 1, this.time, clock);
+      drawPlanet(p, 1, clock, now, p === this.current && inOrbit ? orbit : null);
+      for (const m of p.spaceMechanics) m.drawSpace(p, 1, now, clock);
     }
-    drawPulse(this.pulse, this.time);
-    if (this.state === 'orbit') drawHint(this.orbit, this.current, this.time, this.ahead(), 760);
-    drawTrail(this.trail, this.time, `hsl(${this.current.hue} 80% 78%)`);
-    if (['orbit', 'fly', 'fall'].includes(this.state)) drawBall(this.ball.x, this.ball.y, this.near, this.hole, this.state === 'fall' ? this.fall : null);
+    drawPulse(this.pulse, now);
+    if (inOrbit) drawHint(orbit, this.current, now, this.ahead(), 760);
+    drawTrail(this.trail, now, `hsl(${this.current.hue} 80% 78%)`);
+    if (['orbit', 'fly', 'fall'].includes(this.state)) drawBall(ball.x, ball.y, this.near, this.hole, this.state === 'fall' ? this.fall : null);
     if (this.state === 'lost') drawDust(this.dust, this.since);
     ctx.restore();
   }

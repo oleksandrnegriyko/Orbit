@@ -26,14 +26,14 @@ function newGame(level = null, first = 0) {
     level,
     last: level ? levelPlanets(level) : Infinity,  // the number of the last planet
     mode: 'orbit',       // orbit: circling a planet, fly: in flight, dead: game over, finish and done: level completed
-    time: 0, spare: 0, deadAt: 0,
+    time: 0, spare: 0, deadAt: 0, was: null,
     score: 0, record: false,
     planets: [start], current: start,
     orbit: startOrbit(start, Math.PI / 2, start.orbit, 1),
     ball: { x: start.x, y: start.y + start.orbit },
     dice: Math.random, builder: null,
     trail: [], dust: [], pulse: null, popup: null, flash: -9,
-    camera: 0, line: null, finish: null,
+    camera: 0, cameraSpeed: 0, line: null, finish: null,
     near: 0, hole: null, fall: null, shake: 0, // black holes
     news: null,          // "New in Atlas"
   };
@@ -82,11 +82,12 @@ function buildAhead(milliseconds) {
 function tapGame() {
   const g = game;
   if (g.mode === 'orbit') {
-    g.ball = startFlight(g.orbit, g.current);
+    leaveOrbit(g);
     g.current.leftAt = g.time;
     g.mode = 'fly';
     // From the last planet every flight upwards reaches the finish line
     if (g.current.index >= g.last && g.ball.vy < 0) g.ball.home = true;
+    stepGame();
   } else if (g.mode === 'dead') {
     restart();
   } else if (g.mode === 'finish') {
@@ -108,7 +109,7 @@ function updateGame(dt) {
     g.spare -= STEP;
     stepGame();
   }
-  g.camera += (cameraTarget() - g.camera) * (1 - Math.exp(-dt * SETTINGS.cameraSpeed));
+  moveCamera(dt);
   while (g.trail.length && g.time - g.trail[0].t > SETTINGS.trailSeconds) g.trail.shift();
   g.planets = g.planets.filter(p => p === g.current || p.leftAt === null || g.time - p.leftAt < SETTINGS.fadeSeconds);
   if (g.mode === 'finish') updateFinish(dt);
@@ -116,6 +117,14 @@ function updateGame(dt) {
   // The fewer planets are ready, the more time each frame gives to building them
   const reserve = g.planets[g.planets.length - 1].index - g.current.index;
   buildAhead(Math.max(6, 27 - 7 * reserve));
+}
+
+// The camera starts and stops softly, like a weight on a spring
+function moveCamera(dt) {
+  const g = game, target = cameraTarget(), k = SETTINGS.cameraSpeed;
+  const far = g.camera - target, push = (g.cameraSpeed + k * far) * dt, calm = Math.exp(-k * dt);
+  g.camera = target + (far + push) * calm;
+  g.cameraSpeed = (g.cameraSpeed - k * push) * calm;
 }
 
 // The ball disturbs the black hole it flies past, and the picture trembles
@@ -135,6 +144,7 @@ const isAhead = p => p.leftAt === null && p !== game.current;
 
 function stepGame() {
   const g = game, b = g.ball;
+  remember(g);
   g.time += STEP;
   if (g.mode === 'orbit') {
     const o = g.orbit, p = g.current;
@@ -218,7 +228,7 @@ function swallow(hole) {
 // ---------- Drawing ----------
 function drawPulse(pulse, time) {
   if (!pulse) return;
-  const k = (time - pulse.t) / 0.45, p = pulse.planet;
+  const k = Math.max(0, time - pulse.t) / 0.45, p = pulse.planet;
   if (k >= 1) return;
   ctx.globalAlpha = (1 - k) * 0.8;
   ctx.strokeStyle = p.color;
@@ -270,7 +280,7 @@ function drawHint(orbit, from, time, ahead, height) {
 }
 
 function drawGame(clock) {
-  const g = game;
+  const g = game, now = shownTime(g), ball = shownBall(g), orbit = shownOrbit(g);
   const view = finishView(); // zoom and shake near the finish line
   drawStars(clock, g.camera, g.planets.filter(p => p.hole && (p.capturedAt ?? p.leftAt) === null)
     .map(p => ({ ...p.hole, y: p.hole.y - g.camera })));
@@ -283,19 +293,19 @@ function drawGame(clock) {
   ctx.translate(0, -g.camera);
   for (const p of g.planets) {
     if (p.y < g.camera - 130) continue; // still above the screen
-    const born = p.bornAt ? clamp((g.time - p.bornAt) / 0.3, 0, 1) : 1;
-    const alpha = p.leftAt === null ? born : clamp(1 - (g.time - p.leftAt) / SETTINGS.fadeSeconds, 0, 1);
-    drawPlanet(p, alpha, clock, g.time, p === g.current ? g.orbit : null);
+    const born = p.bornAt ? clamp((now - p.bornAt) / 0.3, 0, 1) : 1;
+    const alpha = p.leftAt === null ? born : clamp(1 - (now - p.leftAt) / SETTINGS.fadeSeconds, 0, 1);
+    drawPlanet(p, alpha, clock, now, p === g.current ? orbit : null);
     // Obstacles are in the way only until the ball reaches their planet
     const since = p.capturedAt ?? p.leftAt;
-    const spaceAlpha = since === null ? born : clamp(1 - (g.time - since) / 0.3, 0, 1);
-    if (spaceAlpha > 0) for (const m of p.spaceMechanics) m.drawSpace(p, spaceAlpha, g.time, clock);
+    const spaceAlpha = since === null ? born : clamp(1 - (now - since) / 0.3, 0, 1);
+    if (spaceAlpha > 0) for (const m of p.spaceMechanics) m.drawSpace(p, spaceAlpha, now, clock);
   }
-  drawPulse(g.pulse, g.time);
-  if (g.mode === 'orbit') drawHint(g.orbit, g.current, g.time, g.planets.filter(isAhead), H);
+  drawPulse(g.pulse, now);
+  if (g.mode === 'orbit') drawHint(orbit, g.current, now, g.planets.filter(isAhead), H);
   if (g.level) drawFinishLine(clock);
-  drawTrail(g.trail, g.time, `hsl(${g.current.hue} 70% 78%)`);
-  if (g.mode === 'orbit' || g.mode === 'fly' || (g.fall && g.fall.k < 1)) drawBall(g.ball.x, g.ball.y, g.near, g.fall ? g.fall.hole : g.hole, g.fall);
+  drawTrail(g.trail, now, `hsl(${g.current.hue} 70% 78%)`);
+  if (g.mode === 'orbit' || g.mode === 'fly' || (g.fall && g.fall.k < 1)) drawBall(ball.x, ball.y, g.near, g.fall ? g.fall.hole : g.hole, g.fall);
   drawPopup();
   ctx.restore();
 

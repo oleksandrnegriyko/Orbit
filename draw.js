@@ -299,7 +299,7 @@ function drawPlanet(p, alpha, clock, t, o) {
 function drawTrail(trail, time, color) {
   ctx.lineCap = 'round';
   ctx.strokeStyle = color;
-  for (let i = 1; i < trail.length; i++) {
+  for (let i = 1; i < trail.length && trail[i].t <= time; i++) {
     const k = 1 - (time - trail[i].t) / SETTINGS.trailSeconds;
     if (k <= 0) continue;
     ctx.globalAlpha = k * 0.7;

@@ -248,7 +248,7 @@ const SETTINGS = {
   // ---------- SCREEN AND ANIMATION ----------
   planetsAhead: 6,         // how many planets to create in advance
   planetAt: 0.8,           // where the current planet sits on the screen (0 = top, 1 = bottom)
-  cameraSpeed: 5,
+  cameraSpeed: 9,          // how quickly it follows the ball. It always starts and stops softly
   trailSeconds: 0.45,
   fadeSeconds: 0.5,
   dustSeconds: 0.5,

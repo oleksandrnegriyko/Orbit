@@ -47,7 +47,7 @@ addEventListener('keydown', e => {
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('resize', () => {
   resizeCanvas();
-  if (game) game.camera = cameraTarget();
+  if (game) Object.assign(game, { camera: cameraTarget(), cameraSpeed: 0 });
 });
 
 // ---------- Main loop: move and draw many times per second ----------

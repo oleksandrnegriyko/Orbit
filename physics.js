@@ -58,6 +58,41 @@ function startFlight(o, p) {
   };
 }
 
+// ---------- Between two steps ----------
+// The game moves in equal steps, but a screen can show a picture at any moment, 60 to 144 times a second.
+// So the picture is always built from the last two steps. Without this the ball would twitch.
+// s is a scene with a ball: { time, spare, ball, orbit, current, trail, was }. spare: time not used by steps yet
+
+// Call before every step
+function remember(s) {
+  const { angle, dist, turned, time } = s.orbit;
+  s.was = { x: s.ball.x, y: s.ball.y, of: s.orbit, angle, dist, turned, time };
+}
+
+const shownTime = s => s.time - STEP + s.spare;
+
+function shownBall(s) {
+  const { was, ball } = s, k = s.spare / STEP;
+  return was ? { x: was.x + (ball.x - was.x) * k, y: was.y + (ball.y - was.y) * k } : ball;
+}
+
+function shownOrbit(s) {
+  const { was, orbit } = s, k = s.spare / STEP;
+  if (!was || was.of !== orbit) return orbit;
+  const shown = { ...orbit };
+  for (const key of ['angle', 'dist', 'turned', 'time']) shown[key] = was[key] + (orbit[key] - was[key]) * k;
+  return shown;
+}
+
+// The ball leaves its planet exactly from the place where the player sees it
+function leaveOrbit(s) {
+  s.orbit = shownOrbit(s);
+  s.time = shownTime(s);
+  s.spare = 0;
+  s.ball = startFlight(s.orbit, s.current);
+  while (s.trail.length && s.trail[s.trail.length - 1].t > s.time) s.trail.pop();
+}
+
 // ---------- In flight ----------
 
 // Whether an angle falls into the hole of the arc at time t
