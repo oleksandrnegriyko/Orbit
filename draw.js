@@ -1,7 +1,7 @@
 // DRAWING: the canvas, stars, planets, arcs and buttons shared by all screens.
 
 const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
+let ctx = canvas.getContext('2d');
 // Some people ask their device for less motion: then nothing trembles
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FONT = '-apple-system, "Segoe UI", Roboto, sans-serif';
@@ -184,8 +184,29 @@ function drawPattern(p) {
   }
 }
 
-// The ball of the planet itself, without its arc
+// The ball of the planet itself, without its arc.
+// It never changes, so every planet is painted once and then reused as a picture
+const bodies = []; // the latest planets: { p, fill, scale, half, picture }
 function drawBody(p, fill) {
+  let body = bodies.find(b => b.p === p && b.fill === fill && b.scale === scale);
+  if (!body) {
+    const { a, b } = ctx.getTransform(), detail = Math.max(2, Math.hypot(a, b)); // sharp on any screen
+    const half = p.radius * (p.pattern === 'ring' ? 1.42 : 1) + 1; // the ring is wider than the planet
+    const picture = bodies.length < 40 ? document.createElement('canvas') : bodies.shift().picture;
+    picture.width = picture.height = Math.ceil(half * 2 * detail);
+    body = { p, fill, scale, half, picture };
+    bodies.push(body);
+    const main = ctx;
+    ctx = picture.getContext('2d');
+    ctx.scale(picture.width / (half * 2), picture.width / (half * 2));
+    ctx.translate(half, half);
+    paintBody(p, fill);
+    ctx = main;
+  }
+  ctx.drawImage(body.picture, -body.half, -body.half, body.half * 2, body.half * 2);
+}
+
+function paintBody(p, fill) {
   const r = p.radius;
   ctx.save();
   ctx.rotate(p.tilt);

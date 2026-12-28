@@ -8,7 +8,7 @@ const MAP = {
   scroll: 0, speed: 0, drag: null, unlock: 1,
   looks: LEVELS.map((level, i) => ({
     hue: (i * 47 + 200) % 360, tilt: 0.3 - (i % 3) * 0.3,
-    pattern: ['plain', 'ring', 'plain'][i % 3], spots: [], // simple looks keep the numbers readable
+    radius: nodeRadius(i), pattern: ['plain', 'ring', 'plain'][i % 3], spots: [], // simple looks keep the numbers readable
   })),
 
   open() {
@@ -129,7 +129,6 @@ const MAP = {
     if (y - this.scroll < -90 || y - this.scroll > H + 90) return;
     // The newest planet lights up when the line reaches it
     const lit = !isOpen(i) ? 0 : i === journey.done && this.unlock < 1 ? clamp((this.unlock - 0.65) / 0.35, 0, 1) : 1;
-    const look = { ...this.looks[i], radius: r };
     ctx.save();
     ctx.translate(x, y);
     circle(0, 0, r);
@@ -141,7 +140,7 @@ const MAP = {
     if (lit > 0) {
       ctx.globalAlpha = lit;
       drawGlow(0, 0, r * 2.9 + (1 - lit) * 50, color, 0.65 + 0.08 * Math.sin(clock * 1.5 + i));
-      drawBody(look, color);
+      drawBody(this.looks[i], color);
     }
     ctx.restore();
     // Dark numbers are easy to read on every color
