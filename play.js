@@ -41,7 +41,7 @@ function newGame(level = null, first = 0) {
     near: 0, hole: null, fall: null, shake: 0, // black holes
     news: null,          // "New in Atlas"
   };
-  buildAhead(40);
+  buildAhead(road.planets.length > 4 ? 0 : 40); // the menu has probably prepared some of them already
   game.camera = cameraTarget();
   meetNext();
 }
