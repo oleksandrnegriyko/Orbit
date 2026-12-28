@@ -40,7 +40,8 @@ function saveJourney() {
 }
 
 // ---------- Playing a level ----------
-function startLevel(level) {
+// The planet to start from: more than 0 after a checkpoint
+function levelStart(level) {
   const { test } = SETTINGS;
   let first = 0;
   if (level.waves) {
@@ -50,9 +51,12 @@ function startLevel(level) {
     }
     first = coreState.wave * level.wavePlanets;
   }
-  if (test.startAtFinish) first = levelPlanets(level);
-  newGame(level, first);
+  return test.startAtFinish ? levelPlanets(level) : first;
 }
+const startLevel = level => newGame(level, levelStart(level));
+
+// Builds a level while the player is still on another screen
+const prepareLevel = (level, milliseconds) => buildRoad(roadOf(level, levelStart(level)), milliseconds, Infinity);
 
 function startCoreOver() {
   coreState.wave = 0;

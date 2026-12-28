@@ -147,7 +147,7 @@ function fly(b, t, from, planets, height, path) {
 
 // All the flights that can start from planet p during two parts of the wait (or until the time is over).
 // They do not depend on the next planet, so they are remembered while the game looks for it.
-function orbitSamples(p, dir, entry, turned, length, timed) {
+function* orbitSamples(p, dir, entry, turned, length, timed) {
   const state = `${p.period} ${p.sharp}`, key = `${dir} ${entry} ${turned} ${length}`;
   if (!p.samples || p.samples.state !== state) p.samples = { state };
   if (p.samples[key]) return p.samples[key];
@@ -155,6 +155,7 @@ function orbitSamples(p, dir, entry, turned, length, timed) {
   o.turned = turned;
   for (let i = 1; !o.ended && (timed || o.turned < turned + 2 * length) && i < 2400; i++) {
     stepOrbit(o, p, STEP);
+    if (i % 60 === 0) yield;
     if (i % 2) parts[timed || o.turned < turned + length ? 0 : 1].push({ ...startFlight(o, p), t: i * STEP });
   }
   return p.samples[key] = parts;
@@ -209,18 +210,17 @@ function* jumpComfort(from, to, needMs, others = []) {
   // and only around a good one checks its neighbors
   const longestRow = function* (samples, enough, moment) {
     const stride = Math.max(1, Math.floor(enough * hopeless));
-    let best = 0, checked = -1, looks = 0;
+    let best = 0, checked = -1;
     for (let i = Math.min(stride, samples.length) - 1; i < samples.length; i += stride) {
-      if (++looks % 4 === 0) yield;
+      yield;
       if (!leadsToCatch(samples[i], moment)) { checked = i; continue; }
       let first = i, last = i;
-      while (first - 1 > checked && last - first + 1 < enough && leadsToCatch(samples[first - 1], moment)) first--;
-      while (last + 1 < samples.length && last - first + 1 < enough && leadsToCatch(samples[last + 1], moment)) last++;
+      while (first - 1 > checked && last - first + 1 < enough && leadsToCatch(samples[first - 1], moment)) { first--; yield; }
+      while (last + 1 < samples.length && last - first + 1 < enough && leadsToCatch(samples[last + 1], moment)) { last++; yield; }
       best = Math.max(best, last - first + 1);
       if (best >= enough) break;
       checked = last + 1;
       i = last + 1;
-      yield;
     }
     return best;
   };
@@ -230,7 +230,7 @@ function* jumpComfort(from, to, needMs, others = []) {
     const enough = Math.ceil(needMs * share / (STEP * 2000)), parts = moving && !timed ? 2 : 1;
     let worst = 1;
     for (let part = 0; part < parts && worst >= hopeless; part++) {
-      const samples = orbitSamples(from, dir, entry, turned, often * TAU, timed)[part];
+      const samples = (yield* orbitSamples(from, dir, entry, turned, often * TAU, timed))[part];
       worst = Math.min(worst, (yield* longestRow(samples, enough, moment)) / enough);
     }
     return worst;

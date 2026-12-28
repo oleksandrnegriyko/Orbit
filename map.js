@@ -45,6 +45,7 @@ const MAP = {
       if (this.unlock === 1) flyPicker(this.picker, Math.min(journey.done, LEVELS.length - 1));
     }
     updatePicker(this.picker, dt);
+    prepareLevel(LEVELS[this.picker.chosen], this.picker.flown < 1 ? 2 : 4);
     if (!this.drag) {
       this.scroll = this.limit(this.scroll + this.speed * dt);
       this.speed *= Math.exp(-dt * 4);

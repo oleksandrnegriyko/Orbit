@@ -21,61 +21,51 @@ let best = Number(load(BEST_KEY, 0)) || 0;
 // level: a level from the settings, or null for Endless.
 // first: the number of the planet to start from (more than 0 after a checkpoint).
 function newGame(level = null, first = 0) {
-  const start = firstPlanet(first);
+  const road = roadOf(level, first), start = road.planets[0];
+  if (!level) roads.delete(0); // Endless has a new road every time
+  for (const p of road.planets) {
+    p.capturedAt = p.leftAt = p.bornAt = null;
+    if (p.hole) Object.assign(p.hole, { excite: 0, flash: 9 });
+  }
   game = {
-    level,
-    last: level ? levelPlanets(level) : Infinity,  // the number of the last planet
+    level, road,
+    last: road.last,     // the number of the last planet
     mode: 'orbit',       // orbit: circling a planet, fly: in flight, dead: game over, finish and done: level completed
     time: 0, spare: 0, deadAt: 0, was: null,
     score: 0, record: false,
     planets: [start], current: start,
     orbit: startOrbit(start, Math.PI / 2, start.orbit, 1),
     ball: { x: start.x, y: start.y + start.orbit },
-    dice: Math.random, builder: null,
     trail: [], dust: [], pulse: null, popup: null, flash: -9,
     camera: 0, cameraSpeed: 0, line: null, finish: null,
     near: 0, hole: null, fall: null, shake: 0, // black holes
     news: null,          // "New in Atlas"
   };
-  if (level) game.dice = seededDice(levelSeed(level, first));
-  buildAhead(120);
+  buildAhead(40);
   game.camera = cameraTarget();
   meetNext();
 }
 
 const cameraTarget = () => game.current.y - H * SETTINGS.planetAt;
 
-// ---------- Creating planets ahead ----------
-// Finding a fair planet takes time, so it is done in small pieces between frames.
-function* buildOne() {
-  const list = game.planets, from = list[list.length - 1], index = from.index + 1;
-  const { level } = game;
-  if (level && level.waves && index % level.wavePlanets === 1) {
-    dice = game.dice = seededDice(levelSeed(level, from.index)); // each wave has its own fixed dice
+// ---------- Planets ahead ----------
+// Continues the road and takes the next planets from it. The one after the current is always ready
+function buildAhead(milliseconds) {
+  const g = game, { road, current } = g, visible = current.index + SETTINGS.planetsAhead;
+  buildRoad(road, milliseconds, g.level ? road.last : visible + 4, current.index + 1);
+  for (let i = g.planets[g.planets.length - 1].index + 1; i <= Math.min(visible, roadEnd(road)); i++) {
+    const planet = road.planets[i - road.first];
+    planet.bornAt = g.time || null;
+    g.planets.push(planet);
   }
-  const plan = level ? journeyPlan(level, index) : endlessPlan(from);
-  const planet = yield* nextPlanet(list[list.length - 2], from, plan);
-  planet.nextArrivals = plan.arrivals;
-  planet.bornAt = game.time;
-  list.push(planet);
 }
 
-function buildAhead(milliseconds) {
-  const g = game, until = performance.now() + milliseconds;
-  const enough = () => {
-    const newest = g.planets[g.planets.length - 1].index;
-    return newest >= g.last || newest >= g.current.index + SETTINGS.planetsAhead;
-  };
-  dice = g.dice;
-  while (g.builder || !enough()) {
-    if (!g.builder) g.builder = buildOne();
-    if (g.builder.next().done) g.builder = null;
-    // Never run out of planets: the next one must be there before the ball can leave
-    const ready = g.planets[g.planets.length - 1].index > g.current.index || g.current.index >= g.last;
-    if (ready && performance.now() > until) break;
-  }
-  g.dice = dice;
-  dice = Math.random;
+// Milliseconds of a frame for building. Nothing while the ball flies or lands, unless few planets are left
+function timeToBuild() {
+  const g = game, reserve = roadEnd(g.road) - g.current.index;
+  if (reserve <= 1) return 10;
+  if (reserve <= 3) return 3;
+  return g.mode !== 'fly' && g.time - (g.current.capturedAt ?? -9) > 0.4 ? 4 : 0;
 }
 
 // ---------- Controls ----------
@@ -114,9 +104,8 @@ function updateGame(dt) {
   g.planets = g.planets.filter(p => p === g.current || p.leftAt === null || g.time - p.leftAt < SETTINGS.fadeSeconds);
   if (g.mode === 'finish') updateFinish(dt);
   updateHoles(dt);
-  // The fewer planets are ready, the more time each frame gives to building them
-  const reserve = g.planets[g.planets.length - 1].index - g.current.index;
-  buildAhead(Math.max(6, 27 - 7 * reserve));
+  buildAhead(timeToBuild());
+  if (g.mode === 'dead' && !g.level) buildRoad(roadOf(null), 3, 6); // the road of the next run
 }
 
 // The camera starts and stops softly, like a weight on a spring

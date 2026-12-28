@@ -261,6 +261,7 @@ const MENU = {
   update(dt) {
     updateSky(dt);
     updatePicker(this.picker, dt);
+    buildRoad(roadOf(null), 3, 6);
   },
   launch(id) {
     if (id !== 'atlas') save('orbit-mode', id);
