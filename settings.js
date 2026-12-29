@@ -206,7 +206,7 @@ const SETTINGS = {
             ],
           },
           {
-            name: 'Fracture', color: '#A97BFF', hard: 0.8,
+            name: 'Fracture', color: '#A97BFF', hard: 0.72,
             planets: [
               'gap', 'gap', 'reverse', 'reverse', 'gap+reverse',
               'normal', 'reverse', 'gap', 'reverse!', 'gap+reverse',
@@ -220,7 +220,7 @@ const SETTINGS = {
             ],
           },
           {
-            name: 'Abyss', color: '#4D7BFF', hard: 0.9,
+            name: 'Abyss', color: '#4D7BFF', hard: 0.95,
             planets: [
               'spin', 'spiral', 'blackhole', 'spin', 'spin+spiral',
               'normal', 'blackhole', 'spiral!', 'spin+spiral', 'spin+blackhole',

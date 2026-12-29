@@ -7,7 +7,7 @@ Hit the glowing arc of the next planet to be caught by it.
 
 ## Modes
 
-- **Journey:** 11 levels on a constellation map. Each one has 20 planets: about half show something new, the rest repeat what you already know. The last level, The Core, has 50 planets and a checkpoint after every 10. A finished level shows how many jumps it took: flying over a planet saves one.
+- **Journey:** 11 levels on a constellation map. Each one has 20 planets: about half show something new, the rest repeat what you already know. The last level, The Core, has five waves of 10 planets with a checkpoint after each: Velocity, Fracture, Inferno, Abyss and Singularity, where every planet stands for one of the ten levels. Finish it to get Complete, or without a single loss to get Flawless. A finished level shows how many jumps it took: flying over a planet saves one.
 - **Endless:** everything at random from the first planet. The best score is saved.
 - **Atlas:** a page for every arc and obstacle, with a live example and a place to try it without losing. Pages open as you meet things in Journey.
 
@@ -45,6 +45,7 @@ Controls: tap on a phone, click or press Space on a computer.
 - `draw.js`: stars, planets, arcs, buttons
 - `play.js`: one run of the game
 - `journey.js`: levels, checkpoints, finish line
+- `core.js`: the final level: waves, checkpoints, losses, Continue and Start over
 - `dawn.js`: the sunrise after a finished level
 - `atlas.js`: the pages about arcs and obstacles
 - `menu.js`, `map.js`: the main menu and the level map
