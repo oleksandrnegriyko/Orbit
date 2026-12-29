@@ -6,9 +6,9 @@ const nodeRadius = i => i === LEVELS.length - 1 ? 34 : 25;
 const MAP = {
   picker: createPicker(i => ({ ...nodeAt(i), r: nodeRadius(i) + 13 }), Math.min(journey.done, LEVELS.length - 1)),
   scroll: 0, speed: 0, drag: null, unlock: 1, playNext: false,
-  looks: LEVELS.map((level, i) => ({
+  looks: LEVELS.map((level, i) => ({ // The Core has no belt, because it has a ring of waves
     hue: (i * 47 + 200) % 360, tilt: 0.3 - (i % 3) * 0.3,
-    radius: nodeRadius(i), pattern: ['plain', 'ring', 'plain'][i % 3], spots: [], // simple looks keep the numbers readable
+    radius: nodeRadius(i), pattern: i % 3 === 1 && level !== CORE ? 'ring' : 'plain', spots: [], // simple looks keep the numbers readable
   })),
 
   open() {
@@ -89,6 +89,7 @@ const MAP = {
   key() { if (this.unlock === 1) pickPlanet(this.picker, this.picker.chosen, i => this.launch(i)); },
   launch(i) {
     startLevel(LEVELS[i]);
+    game.choosing = LEVELS[i] === CORE && checkpoint.wave > 0;
     showScreen(PLAY);
   },
 
@@ -145,13 +146,16 @@ const MAP = {
     if (lit > 0) {
       ctx.globalAlpha = lit;
       drawGlow(0, 0, r * 2.9 + (1 - lit) * 50, color, 0.65 + 0.08 * Math.sin(clock * 1.5 + i));
+      if (level === CORE && journey.flawless) drawGlow(0, 0, 120, GOLD, 0.5);
       drawBody(this.looks[i], color);
+      if (level === CORE) drawWaveRing(r + 13, isCoreDone() ? CORE.waves.length : checkpoint.wave, journey.flawless ? 1 : 0);
     }
     ctx.restore();
     // Dark numbers are easy to read on every color
     text(i + 1, x, y + 1, r * 0.85, { weight: 700, color: lit > 0.5 ? '#0b0d12' : '#6b7180' });
-    const right = x < W / 2, side = x + (right ? 1 : -1) * (r + 26), align = right ? 'left' : 'right';
-    text(level.name, side, y, 17, { weight: 600, align, color: lit > 0.5 ? '#fff' : '#6b7180' });
-    if (level.waves && journey.flawless) text('★ Flawless', x, y - r - 28, 16, { weight: 600, color: '#FFE27A' });
+    const right = x < W / 2, side = x + (right ? 1 : -1) * (r + (level === CORE ? 34 : 26)), align = right ? 'left' : 'right';
+    const mark = level === CORE && lit > 0.5 ? coreMark() : null;
+    text(level.name, side, y - (mark ? 10 : 0), 17, { weight: 600, align, color: lit > 0.5 ? '#fff' : '#6b7180' });
+    if (mark) text(mark.text, side, y + 13, 15, { weight: 600, align, color: mark.color });
   },
 };

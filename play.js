@@ -40,6 +40,7 @@ function newGame(level = null, first = 0) {
     camera: 0, cameraSpeed: 0, line: null, finish: null,
     near: 0, hole: null, fall: null, shake: 0, // black holes
     news: null,          // "New in Atlas"
+    losses: 0, ownsCheckpoint: false, waveSince: 0, choosing: false, // the final level, see core.js
   };
   buildAhead(road.planets.length > 4 ? 0 : 40); // the menu has probably prepared some of them already
   game.camera = cameraTarget();
@@ -71,6 +72,7 @@ function timeToBuild() {
 // ---------- Controls ----------
 function tapGame() {
   const g = game;
+  if (mustChoose()) return; // only the buttons work
   if (g.mode === 'orbit') {
     leaveOrbit(g);
     g.current.leftAt = g.time;
@@ -175,8 +177,8 @@ function capture(p) {
   // Planets that were skipped fade out too
   for (const q of g.planets) if (q.index < p.index && q.leftAt === null) q.leftAt = g.time;
   meetNext();
-  if (g.level) reachPlanet(p.index, old);
-  else if (g.score > best && !anyTest()) { best = g.score; g.record = true; save(BEST_KEY, best); }
+  if (g.level === CORE) reachPlanet(p.index, old);
+  else if (!g.level && g.score > best && !anyTest()) { best = g.score; g.record = true; save(BEST_KEY, best); }
 }
 
 function isOutside() {
@@ -193,7 +195,7 @@ function die(dust) {
   const g = game;
   g.mode = 'dead';
   g.deadAt = g.time;
-  if (g.level) failLevel();
+  if (g.level === CORE) countLoss();
   if (!dust) return;
   g.dust = makeDust(g.ball);
 }
@@ -317,12 +319,13 @@ function drawGame(clock) {
 function drawGameText() {
   const g = game, { level } = g;
   if (g.mode === 'finish') return drawFinishLight();
+  if (g.choosing) return drawCoreEntrance();
   if (g.mode === 'dead' && g.time >= g.deadAt) {
     // The screen darkens gradually to keep the dust visible. This does not delay a restart
     const k = clamp((g.time - g.deadAt) / SETTINGS.dustSeconds, 0, 1);
     ctx.fillStyle = `rgba(0,0,0,${g.dust.length || g.fall ? 0.78 * k * k : 0.78})`;
     ctx.fillRect(0, 0, W, H);
-    const y = H * 0.36;
+    const choice = mustChoose(), y = H * (choice ? 0.27 : 0.36);
     if (level) {
       text(levelProgress(), W / 2, y, 76, { weight: 200 });
       text(level.name, W / 2, y + 66, 20, { color: SOFT });
@@ -331,11 +334,13 @@ function drawGameText() {
       const note = SETTINGS.test.onlyMechanic ? 'Test mode: best score is not saved' : g.record ? 'New best!' : `Best score: ${best}`;
       text(note, W / 2, y + 82, 20, { color: g.record ? '#FFE27A' : SOFT });
     }
-    text(level ? 'Tap to try again' : 'Tap to play again', W / 2, y + 140, 18);
-    drawButton('Menu', W / 2, y + 206, 130, 48, leaveGame);
-    if (level && level.waves && coreState.wave > 0) {
-      drawButton('Start over', W / 2, y + 266, 160, 48, startCoreOver);
-    }
+    if (level === CORE) drawWaveBar(y + 104, waveOf(g.current.index));
+    if (choice) {
+      // Late enough for a tap that was meant for the ball not to press anything
+      if (g.time - g.deadAt < SETTINGS.screens.tapGuardSeconds) return;
+      drawChoice(y + 180);
+    } else text(level ? 'Tap to try again' : 'Tap to play again', W / 2, y + 140, 18);
+    drawButton('Menu', W / 2, y + (choice ? 352 : 206), 130, 48, leaveGame);
     return;
   }
   // Slightly darken the top of the screen so distant planets don't hide the score
@@ -352,6 +357,10 @@ function drawGameText() {
     text(g.score, W / 2, 36, 44, { weight: 200 });
     text(SETTINGS.test.onlyMechanic ? 'Test mode' : `Best: ${best}`, W / 2, 68, 13, { color: SOFT });
   }
+  if (level === CORE) {
+    drawWaveBar(84, waveOf(g.current.index));
+    drawWaveName();
+  }
   drawBackButton(leaveGame);
   drawNews();
 }
@@ -362,12 +371,6 @@ function drawNews() {
   if (!news || time - news.t > 3.5) return;
   const color = SETTINGS.menu.atlasColor, t = time - news.t;
   ctx.globalAlpha = clamp(t * 3, 0, 1) * clamp((3.5 - t) * 2, 0, 1);
-  ctx.font = `600 15px ${FONT}`;
-  const width = ctx.measureText(news.text).width + 30;
-  ctx.fillStyle = 'rgba(0,0,0,.75)';
-  ctx.beginPath();
-  ctx.roundRect(W / 2 - width / 2, 84, width, 30, 15);
-  ctx.fill();
-  text(news.text, W / 2, 100, 15, { weight: 600, color });
+  drawPill(news.text, 99, 30, 15, color);
   ctx.globalAlpha = 1;
 }

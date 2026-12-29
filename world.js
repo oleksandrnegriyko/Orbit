@@ -169,23 +169,24 @@ function weighted(weights) {
 function journeyPlan(level, index) {
   if (level.waves) return wavePlan(level, index);
   const part = SETTINGS.journey.parts.find(p => index <= p.until) || SETTINGS.journey.parts.at(-1);
-  const names = level.planets[index - 1].split('+'), hard = part.hard * (names.length > 1 ? SETTINGS.journey.bothHard : 1);
-  const mechanics = names.map(name => ({ id: name.replace('!', ''), hard, sharp: name.endsWith('!') }))
-    .filter(m => isEnabled(m.id)); // 'normal' is not a mechanic, so it gives a plain arc
-  return { ...part, mechanics, keep: true };
+  return { ...part, mechanics: planned(level.planets[index - 1], part.hard, SETTINGS.journey.bothHard), keep: true };
 }
 
+// The final level: every wave gets harder from its first planet to the last
 function wavePlan(level, index) {
-  const wave = level.waves[Math.min(level.waves.length - 1, Math.floor((index - 1) / level.wavePlanets))];
-  const pool = known(wave.mechanics === 'all' ? Object.keys(MECHANICS) : wave.mechanics);
-  const ids = [];
-  const count = dice() < level.bothChance ? 2 : 1;
-  while (ids.length < count) {
-    const options = pool.filter(id => canJoin(id, ids));
-    if (!options.length) break;
-    ids.push(pick(options));
-  }
-  return { ...level, mechanics: withStrength(ids, () => wave.hard, level.sharpChance), keep: true };
+  const i = (index - 1) % level.wavePlanets, wave = level.waves[Math.floor((index - 1) / level.wavePlanets)];
+  const along = range => range.first + (range.last - range.first) * i / (level.wavePlanets - 1);
+  return {
+    mechanics: planned(wave.planets[i], clamp(wave.hard + level.rhythm[i], 0, 1), level.bothHard),
+    orbitSeconds: along(level.orbitSeconds), tapWindowMs: along(level.tapWindowMs), distance: level.distance, keep: true,
+  };
+}
+
+// 'gap+melt!' turns into a list of mechanics
+function planned(planet, hard, bothHard) {
+  const names = planet.split('+');
+  return names.map(name => ({ id: name.replace('!', ''), hard: hard * (names.length > 1 ? bothHard : 1), sharp: name.endsWith('!') }))
+    .filter(m => isEnabled(m.id)); // 'normal' is not a mechanic, so it gives a plain arc
 }
 
 // ---------- The road: planets in the order the ball meets them ----------

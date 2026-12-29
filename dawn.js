@@ -10,20 +10,21 @@ function updateDawn(dt) {
 }
 
 function drawDawn(clock) {
-  const { level, jumps, finish: { after, white, flawless } } = game;
-  const color = levelColor(level), next = nextLevel(level), grow = 1 - clamp(after / 1.6, 0, 1);
+  const { level, jumps, finish: { after, white, flawless } } = game, isCore = level === CORE;
+  const color = isCore && flawless ? GOLD : levelColor(level), next = nextLevel(level), grow = 1 - clamp(after / 1.6, 0, 1);
   const show = (from, seconds) => clamp((after - from) / seconds, 0, 1);
   drawStars(clock, 0);
   drawSunrise(color, 1 - grow ** 3, after);
 
   ctx.globalAlpha = show(0.4, 0.5);
-  text('Level complete', W / 2, H * 0.18 - 34, 16, { color: SOFT });
+  text(isCore ? 'Journey complete' : 'Level complete', W / 2, H * 0.18 - 34, 16, { color: SOFT });
   text(level.name, W / 2, H * 0.18 + 6, 42, { weight: 200 });
   const shown = show(0.6, 0.6);
   ctx.globalAlpha = shown;
-  if (!level.waves) text(`${Math.round(jumps * shown)} jumps`, W / 2, H * 0.18 + 50, 18, { color });
-  else if (flawless) text('Flawless', W / 2, H * 0.18 + 50, 20, { weight: 600, color: '#FFE27A' });
+  if (isCore) drawCoreResult(H * 0.18 + 92, after, clock);
+  else text(`${Math.round(jumps * shown)} jumps`, W / 2, H * 0.18 + 50, 18, { color });
 
+  ctx.globalAlpha = shown;
   if (next) {
     const y = H * 0.74, push = 37 + Math.sin(clock * 3) * 2.5;
     text('Next', W / 2 - 8, y, 32, { weight: 300 });
@@ -37,11 +38,12 @@ function drawDawn(clock) {
     ctx.stroke();
     text(next.name, W / 2, y + 32, 16, { color: SOFT });
   }
-  text('Again', W / 2, H * 0.91, 17, { color: SOFT });
+  const again = H * (next ? 0.91 : 0.74);
+  text('Again', W / 2, again, next ? 17 : 32, next ? { color: SOFT } : { weight: 300 });
   // Nothing can be pressed before it is seen
   if (shown > 0.3) {
     if (next) buttons.push({ x: W / 2 - 110, y: H * 0.74 - 38, w: 220, h: 92, action: () => MAP.openAfter(level) });
-    buttons.push({ x: W / 2 - 70, y: H * 0.91 - 28, w: 140, h: 56, action: () => MAP.launch(LEVELS.indexOf(level)) });
+    buttons.push({ x: W / 2 - 70, y: again - 28, w: 140, h: 56, action: () => MAP.launch(LEVELS.indexOf(level)) });
     drawBackButton(() => showScreen(MAP));
   }
   ctx.globalAlpha = 1;

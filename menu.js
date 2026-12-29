@@ -288,15 +288,16 @@ const MENU = {
       circle(0, 0, r);
       ctx.stroke();
       ctx.restore();
-      const under = { journey: `Level ${Math.min(journey.done + 1, LEVELS.length)}`, endless: `Best ${best}`, atlas: atlasProgress() }[id];
+      const under = { journey: !isCoreDone() ? `Level ${journey.done + 1}` : journey.flawless ? '★ Flawless' : 'Complete', endless: `Best ${best}`, atlas: atlasProgress() }[id];
       text(c.name, x, y + r + 20, 22, { weight: 600 });
-      text(under, x, y + r + 42, 15, { color: SOFT });
+      const gold = id === 'journey' && isCoreDone() && journey.flawless;
+      text(under, x, y + r + 42, 15, gold ? { weight: 600, color: GOLD } : { color: SOFT });
     }
     drawPicker(this.picker, CHOICES[this.picker.chosen].color);
   },
   // The letter O is an orbit: a golden ring with an orange planet inside, and the ball flies along it
   drawLogo(clock) {
-    const { logoColor, logoRing, logoPlanet, orbitSeconds } = SETTINGS.menu, line = 4.6, gap = 9, far = 15;
+    const { logoColor, logoPlanet, orbitSeconds } = SETTINGS.menu, line = 4.6, gap = 9;
     ctx.font = `300 64px ${FONT}`;
     ctx.textBaseline = 'alphabetic';
     const word = ctx.measureText('rbit').width, height = ctx.measureText('x').actualBoundingBoxAscent;
@@ -306,16 +307,7 @@ const MENU = {
     ctx.translate(left + r, y);
     drawGlow(0, 0, r * 2.2, logoColor, 0.45);
     drawBody(logoPlanet, logoColor);
-    // A soft light on both sides of the ring
-    const light = ctx.createRadialGradient(0, 0, r - far, 0, 0, r + far);
-    for (const [at, tone] of [[0, '00'], [0.33, '1f'], [0.5, '80'], [0.67, '2b'], [1, '00']]) light.addColorStop(at, logoRing + tone);
-    ctx.strokeStyle = light;
-    ctx.lineWidth = far * 2;
-    circle(0, 0, r);
-    ctx.stroke();
-    ctx.strokeStyle = logoRing;
-    ctx.lineWidth = line;
-    ctx.stroke();
+    drawGoldRing(r, line);
     const a = clock * TAU / orbitSeconds, x = Math.cos(a) * r, up = Math.sin(a) * r;
     drawGlow(x, up, 15, '#ffffff', 0.8);
     ctx.fillStyle = '#fff';

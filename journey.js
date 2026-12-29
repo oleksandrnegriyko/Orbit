@@ -11,8 +11,6 @@ const levelColor = level => level.color
 const JOURNEY_KEY = 'orbit-journey';
 // done: how many levels are completed. flawless: the final level without a single loss.
 const journey = { done: 0, flawless: false, ...load(JOURNEY_KEY, {}) };
-// The final level: the wave to continue from, and whether there were no losses so far
-const coreState = { wave: 0, clean: true, ...journey.core };
 let justUnlocked = false; // the map shows the new line and planet once
 
 // ---------- Atlas: which mechanics the player has already met in Journey ----------
@@ -36,60 +34,25 @@ function meetNext() {
 const isOpen = i => SETTINGS.test.unlockAll || i <= journey.done;
 
 function saveJourney() {
-  save(JOURNEY_KEY, { done: journey.done, flawless: journey.flawless, core: { ...coreState } });
+  save(JOURNEY_KEY, { done: journey.done, flawless: journey.flawless, core: { ...checkpoint } });
 }
 
 // ---------- Playing a level ----------
-// The planet to start from: more than 0 after a checkpoint
-function levelStart(level) {
-  const { test } = SETTINGS;
-  let first = 0;
-  if (level.waves) {
-    if (test.coreWave > 1 && coreState.wave < test.coreWave - 1) {
-      coreState.wave = Math.min(level.waves.length, test.coreWave) - 1;
-      coreState.clean = false;
-    }
-    first = coreState.wave * level.wavePlanets;
-  }
-  return test.startAtFinish ? levelPlanets(level) : first;
+// The planet to start from: more than 0 after a checkpoint. over: from the very beginning
+function levelStart(level, over = false) {
+  if (SETTINGS.test.startAtFinish) return levelPlanets(level);
+  return level.waves && !over ? checkpointPlanet(level) : 0;
 }
-const startLevel = level => newGame(level, levelStart(level));
+
+function startLevel(level, over = false) {
+  newGame(level, levelStart(level, over));
+  if (level.waves) startAttempt();
+}
 
 // Builds a level while the player is still on another screen
 const prepareLevel = (level, milliseconds) => buildRoad(roadOf(level, levelStart(level)), milliseconds, Infinity);
 
-function startCoreOver() {
-  coreState.wave = 0;
-  coreState.clean = true;
-  saveJourney();
-  newGame(game.level, 0);
-}
-
-// Leaving in the middle of a wave counts as a loss for the Flawless mark
-function quitLevel() {
-  const { level, mode, current } = game;
-  if (level.waves && (mode === 'orbit' || mode === 'fly') && current.index > coreState.wave * level.wavePlanets) failLevel();
-}
-
 const levelProgress = () => `${Math.min(game.current.index, game.last)}/${game.last}`;
-
-// Called on every catch: in the final level each wave ends with a checkpoint
-function reachPlanet(index, old) {
-  const { level } = game;
-  if (!level.waves) return;
-  const wave = Math.floor(index / level.wavePlanets);
-  if (wave > Math.floor(old / level.wavePlanets) && wave < level.waves.length) {
-    coreState.wave = wave;
-    game.flash = game.time;
-    saveJourney();
-  }
-}
-
-function failLevel() {
-  if (!game.level.waves) return;
-  coreState.clean = false;
-  saveJourney();
-}
 
 // ---------- Finish line ----------
 
@@ -136,12 +99,7 @@ function completeLevel() {
   const g = game, i = LEVELS.indexOf(g.level);
   g.mode = 'done';
   g.finish.white = finishLight(g.finish.t);
-  if (g.level.waves) {
-    g.finish.flawless = coreState.clean;
-    if (coreState.clean) journey.flawless = true;
-    coreState.wave = 0; // the next visit starts from the beginning
-    coreState.clean = true;
-  }
+  if (g.level.waves) completeCore();
   if (i === journey.done) {
     journey.done++;
     justUnlocked = journey.done < LEVELS.length;

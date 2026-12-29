@@ -4,7 +4,7 @@ const PLAY = {
   update: updateGame,
   draw: drawGame,
   down(x, y) { if (!tapButton(x, y)) tapGame(); },
-  key: tapGame,
+  key() { mustChoose() ? openCore(false) : tapGame(); },
 };
 
 let screen = MENU;
@@ -28,7 +28,7 @@ const isQuiet = () => guard > 0 || leaving !== null;
 
 // From a level back to the map, from Endless back to the menu
 function leaveGame() {
-  if (game.level) quitLevel();
+  if (game.level === CORE) quitCore();
   showScreen(game.level ? MAP : MENU);
 }
 

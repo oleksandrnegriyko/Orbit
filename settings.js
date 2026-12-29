@@ -194,18 +194,52 @@ const SETTINGS = {
       {
         name: 'The Core',
         color: '#ffffff',
-        // Each wave: which complications it mixes ('all' = everything), how hard it is
+        // Five waves with a checkpoint after each. The first four have one rhythm:
+        // 4 planets to warm up, both things together, a rest, 3 planets to speed up, the peak.
+        // The last wave is an exam: its ten planets stand for levels 1 to 10
         waves: [
-          { mechanics: ['narrow', 'accelerate'], hard: 0.45 },
-          { mechanics: ['gap', 'reverse'], hard: 0.5 },
-          { mechanics: ['melt', 'asteroids'], hard: 0.55 },
-          { mechanics: ['blackhole', 'spin'], hard: 0.6 },
-          { mechanics: 'all', hard: 0.65 },
+          {
+            name: 'Velocity', color: '#B6F23C', hard: 0.4,
+            planets: [
+              'narrow', 'narrow', 'accelerate', 'accelerate', 'narrow+accelerate',
+              'normal', 'accelerate', 'narrow', 'accelerate!', 'narrow+accelerate',
+            ],
+          },
+          {
+            name: 'Fracture', color: '#A97BFF', hard: 0.8,
+            planets: [
+              'gap', 'gap', 'reverse', 'reverse', 'gap+reverse',
+              'normal', 'reverse', 'gap', 'reverse!', 'gap+reverse',
+            ],
+          },
+          {
+            name: 'Inferno', color: '#FF8A2B', hard: 0.95,
+            planets: [
+              'melt', 'melt', 'asteroids', 'asteroids', 'melt+asteroids',
+              'normal', 'melt', 'asteroids', 'melt+asteroids', 'melt+asteroids',
+            ],
+          },
+          {
+            name: 'Abyss', color: '#4D7BFF', hard: 0.9,
+            planets: [
+              'spin', 'spiral', 'blackhole', 'spin', 'spin+spiral',
+              'normal', 'blackhole', 'spiral!', 'spin+spiral', 'spin+blackhole',
+            ],
+          },
+          {
+            name: 'Singularity', color: '#ffffff', hard: 1,
+            planets: [
+              'normal', 'narrow', 'narrow+melt', 'gap+melt', 'accelerate!',
+              'reverse!', 'spin', 'gap+asteroids', 'spiral!', 'blackhole+reverse',
+            ],
+          },
         ],
         wavePlanets: 10,
-        bothChance: 0.5,                     // how often a planet has two complications at once
-        sharpChance: 0.25,                   // how often one of them is in its sharp version
-        orbitSeconds: 1.85, distance: { min: 205, max: 290 }, tapWindowMs: 105,
+        // How it changes from the first planet of a wave to the last. hard is added to the wave's own
+        rhythm: [-0.2, -0.15, -0.1, -0.1, -0.05, 0, 0, 0.05, 0.1, 0.15],
+        orbitSeconds: { first: 1.95, last: 1.77 },
+        tapWindowMs: { first: 110, last: 96 },
+        bothHard: 0.8, distance: { min: 205, max: 290 },
       },
     ],
   },
@@ -222,6 +256,7 @@ const SETTINGS = {
     shake: 5, coreShake: 9,
   },
   checkpointFlashSeconds: 0.45,
+  waveNameSeconds: 2.6,   // the name of a wave at its start
 
   // ---------- FAIRNESS ----------
   // tapWindowMs (above) is how long the right moment to tap lasts. Higher = easier.
@@ -270,7 +305,6 @@ const SETTINGS = {
     endlessColor: '#D04BFF',
     atlasColor: '#1FD6C1',
     logoColor: '#FF9838',
-    logoRing: '#FFD36B',
     logoPlanet: { radius: 7, hue: 16, tilt: 0, pattern: 'plain', spots: [] },
     orbitSeconds: 2.6,
     flightSeconds: 0.5,         // the ball flies to the other planet

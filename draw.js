@@ -6,6 +6,7 @@ let ctx = canvas.getContext('2d');
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FONT = '-apple-system, "Segoe UI", Roboto, sans-serif';
 const SOFT = '#c3c8d4';    // calm text color
+const GOLD = '#FFD36B';    // the logo and Flawless
 
 // Randomness for looks only. Planets use their own dice (see world.js)
 const random = (min, max) => min + Math.random() * (max - min);
@@ -90,13 +91,29 @@ function glowColor(hue, light = 0.6) {
 // Each screen draws its buttons every frame, and taps are checked against that list.
 let buttons = [];
 
-function drawButton(label, x, y, w, h, action, main = false) {
+// note: a small second line
+function drawButton(label, x, y, w, h, action, main = false, note = '') {
   ctx.beginPath();
   ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
   ctx.fillStyle = main ? '#ffffff' : 'rgba(255,255,255,.12)';
   ctx.fill();
-  text(label, x, y + 1, 17, { weight: 600, color: main ? '#000' : '#fff' });
+  text(label, x, y + (note ? -9 : 1), note ? 19 : 17, { weight: 600, color: main ? '#000' : '#fff' });
+  if (note) text(note, x, y + 14, 13.5, { color: main ? '#3a3f4b' : SOFT });
   buttons.push({ x: x - w / 2, y: y - h / 2, w, h, action });
+}
+
+// A short message on a dark background
+function drawPill(str, y, height, size, color, border = false) {
+  ctx.font = `600 ${size}px ${FONT}`;
+  const width = ctx.measureText(str).width + height;
+  ctx.fillStyle = 'rgba(0,0,0,.75)';
+  ctx.beginPath();
+  ctx.roundRect(W / 2 - width / 2, y - height / 2, width, height, height / 2);
+  ctx.fill();
+  ctx.strokeStyle = color + '88';
+  ctx.lineWidth = 1.2;
+  if (border) ctx.stroke();
+  text(str, W / 2, y + 1, size, { weight: 600, color });
 }
 
 // An arrow in the top left corner: one step back
@@ -306,6 +323,19 @@ function drawPlanet(p, alpha, clock, t, o) {
   drawBody(p, `hsl(${p.hue} ${saturation}% ${light}%)`);
   drawArc(p, alpha, clock, t, o);
   ctx.restore();
+}
+
+// A golden ring with a soft light on both sides: the logo and the mark for a flawless final
+function drawGoldRing(r, line, far = 15) {
+  const light = ctx.createRadialGradient(0, 0, r - far, 0, 0, r + far);
+  for (const [at, tone] of [[0, '00'], [0.33, '1f'], [0.5, '80'], [0.67, '2b'], [1, '00']]) light.addColorStop(at, GOLD + tone);
+  ctx.strokeStyle = light;
+  ctx.lineWidth = far * 2;
+  circle(0, 0, r);
+  ctx.stroke();
+  ctx.strokeStyle = GOLD;
+  ctx.lineWidth = line;
+  ctx.stroke();
 }
 
 // ---------- The ball ----------
